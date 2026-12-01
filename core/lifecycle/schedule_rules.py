@@ -13,8 +13,14 @@ from .day import SleepWindow
 
 
 class ScheduleRules:
-    def __init__(self, settings: Callable[[], object]):
+    def __init__(
+        self,
+        settings: Callable[[], object],
+        *,
+        external_asleep: Callable[[], bool | None] | None = None,
+    ):
         self._settings = settings
+        self._external_asleep = external_asleep
 
     @property
     def settings(self):
@@ -134,8 +140,23 @@ class ScheduleRules:
                 pairs.append(parsed)
         return sorted(set(pairs))
 
+    def sleep_window(self) -> SleepWindow:
+        override = None
+        if callable(self._external_asleep):
+            try:
+                synced = self._external_asleep()
+                if isinstance(synced, bool):
+                    override = synced
+            except Exception:
+                pass
+        return SleepWindow(
+            int(self.settings.get("SLEEP_START")),
+            int(self.settings.get("SLEEP_END")),
+            override_asleep=override,
+        )
+
     def _in_sleep_hours(self):
-        return SleepWindow(int(self.settings.get("SLEEP_START")), int(self.settings.get("SLEEP_END"))).is_asleep(datetime.now())
+        return self.sleep_window().is_asleep(datetime.now())
 
     def _is_awake_minute(self, minute):
         start = int(self.settings.get("SLEEP_START")) * 60

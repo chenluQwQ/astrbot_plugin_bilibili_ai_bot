@@ -18,7 +18,7 @@ _UNWATCHED_BASES = frozenset({"metadata", "seen_only", "summary_failed"})
 
 
 class WatchVideo(HostView):
-    HOST_API = frozenset({"memory_docs", "activity_logs", "_owner_last_recommended_at", "_owner_recommended_bvids", "bili_auth", "bili_comments", "bili_users", "bili_videos", "dynamic_post", "json_store", "memo_tool", "memory_writer", "outward_actions", "owner_recommend", "processed_keys", "seen_videos", "settings", "video_evaluate", "video_watch"})
+    HOST_API = frozenset({"memory_docs", "activity_logs", "_owner_last_recommended_at", "_owner_recommended_bvids", "bili_auth", "bili_comments", "bili_users", "bili_videos", "companion_bridge", "dynamic_post", "json_store", "memo_tool", "memory_writer", "outward_actions", "owner_recommend", "processed_keys", "seen_videos", "settings", "video_evaluate", "video_watch"})
 
     async def _reserve_proactive_watch(self, bvid, source="proactive"):
         return await self.outward_actions._execute_proactive_action(
@@ -404,6 +404,22 @@ class WatchVideo(HostView):
         if bvid not in external_memory:
             external_memory[bvid] = {"title": video.get("title", ""), "up_name": video.get("up_name", ""), "up_mid": str(video.get("up_mid", "")), "description": watch_digest(video_description, 220), "score": score, "score_reason": score_reason, "mood": mood, "review": self.video_watch._clip_media_text(review, 120), "preference_signals": preference_signals, "search_keywords": search_keywords, "watched_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "comments": []}
             self.memory_docs.external_memory.write(external_memory)
+        try:
+            bridge = self.companion_bridge
+        except AttributeError:
+            bridge = None
+        if bridge is not None and bridge.enabled():
+            await bridge.sync_experience(
+                "video_watch",
+                title=video.get("title", ""),
+                summary=watch_digest(video_description, 320),
+                score=score,
+                mood=mood,
+                impression=verdict.get("impression", ""),
+                review=review,
+                bvid=bvid,
+                occurred_at=log_entry["time"],
+            )
         if not watch_round.policy.writes_shared_video_cache:
             return
         # 写入与评论回复共用的视频分析缓存，避免同一视频被重复下载分析

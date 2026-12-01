@@ -79,6 +79,7 @@ from .features.watch_on_request import WatchOnRequest
 from .features._share_delivery import ShareDelivery
 from .features._share_reaction import ShareReaction
 from .features._share_session import ShareSession
+from .extensions import BiliBotCompanionExtensionAPI
 from .infra.bili.auth import BiliAuth
 from .infra.bili.bangumi import BiliBangumi
 from .infra.bili.comments import BiliComments
@@ -91,6 +92,7 @@ from .infra.bili.video_pools import BiliVideoPools
 from .infra.bili.messages import BiliMessages
 from .infra.bili.share_links import ShareLinks
 from .infra.cache_files import CacheFiles
+from .infra.companion_bridge import CompanionBridge
 from .infra.environment import Environment
 from .infra.models import Models
 from .infra.process import Processes
@@ -137,8 +139,13 @@ def assemble(bot):
     bot.models = Models(bot)
     bot._proactive_task = None
     bot._bangumi_task = None
+    bot.companion_bridge = CompanionBridge(bot)
+    bot.extension_api = BiliBotCompanionExtensionAPI(bot)
     bot.now_doing = NowDoing()
-    bot.schedule_rules = ScheduleRules(lambda: bot.settings)
+    bot.schedule_rules = ScheduleRules(
+        lambda: bot.settings,
+        external_asleep=bot.companion_bridge.synced_asleep,
+    )
     # 五种活动今天的日程存在 activity_runs（Runner.initialize 里打开），只经 day_schedules 读写。
     bot.day_schedules = DaySchedules(bot)
     bot.schedule_files = ScheduleFiles(bot)
@@ -185,7 +192,11 @@ def assemble(bot):
     bot.dynamic_log = DynamicLog(bot.activity_logs.dynamic)
     bot.personality = Personality(bot.states.personality)
     bot.personality_evolution = PersonalityEvolution(bot)
-    bot.mood = Mood(bot.states.mood, lambda: bool(bot.settings.get("ENABLE_MOOD")))
+    bot.mood = Mood(
+        bot.states.mood,
+        lambda: bool(bot.settings.get("ENABLE_MOOD")),
+        external_mood=bot.companion_bridge.synced_mood,
+    )
     bot.yt_dlp_updater = YtDlpUpdater(bot, JsonFile(os.path.join(DATA_DIR, "ytdlp_update.json")))
     bot.blocklist = BlockList(
         bot.states.block_log,

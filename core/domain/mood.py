@@ -42,18 +42,32 @@ _LUNAR_FESTIVALS = {
 
 
 class Mood:
-    def __init__(self, file: JsonFile, enabled: Callable[[], bool]):
+    def __init__(
+        self,
+        file: JsonFile,
+        enabled: Callable[[], bool],
+        *,
+        external_mood: Callable[[], tuple[str, str] | None] | None = None,
+    ):
         self._file = file
         self._enabled = enabled
+        self._external_mood = external_mood
 
     @staticmethod
     def _today() -> str:
         return datetime.now().strftime("%Y-%m-%d")
 
     def today(self) -> tuple[str, str]:
-        """只读：今天醒来时定下的心情；今天还没定（比如还没醒）就按平静。"""
+        """只读：今天醒来时定下的心情；开启外部陪伴同步时优先采用其心情基调。"""
         if not self._enabled():
             return DISABLED
+        if callable(self._external_mood):
+            try:
+                synced = self._external_mood()
+                if isinstance(synced, tuple) and len(synced) == 2 and synced[0]:
+                    return str(synced[0]), str(synced[1])
+            except Exception:
+                pass
         data = self._file.read({})
         if isinstance(data, dict) and data.get("date") == self._today():
             return data["mood"], data["mood_prompt"]

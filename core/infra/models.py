@@ -63,6 +63,20 @@ class Models:
             except Exception as e:
                 logger.warning(f"[BiliBot] 读取AstrBot自带人设失败，将使用B站附加提示词: {e}")
         addon = str(settings.get("CUSTOM_SYSTEM_PROMPT") or "").strip()
-        if base_prompt and addon:
-            return f"{base_prompt}\n\n【B站活动附加设定】\n{addon}"
-        return base_prompt or addon or "你是一个活跃在B站的角色，会回复评论、看视频、发动态。用自然的口语化风格交流。"
+        bridge = getattr(self._host, "companion_bridge", None)
+        projection_block = ""
+        if bridge is not None and callable(getattr(bridge, "persona_projection_block", None)):
+            try:
+                projection_block = await bridge.persona_projection_block()
+            except Exception:
+                projection_block = ""
+        parts = []
+        if base_prompt:
+            parts.append(base_prompt)
+        if projection_block:
+            parts.append(projection_block)
+        if addon:
+            parts.append(f"【B站活动附加设定】\n{addon}" if parts else addon)
+        if parts:
+            return "\n\n".join(parts)
+        return "你是一个活跃在B站的角色，会回复评论、看视频、发动态。用自然的口语化风格交流。"

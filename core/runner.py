@@ -23,7 +23,7 @@ MAIN_TASK_NAME = "astrbot_plugin_bilibili_ai_bot.main_loop"
 class Runner(HostView):
     HOST_API = frozenset({
         "_bangumi_task", "_consolidation", "_dynamic_task", "_dynamic_watch_task", "_proactive_task",
-        "_running", "_special_follow_task", "activities", "activity_logs", "app", "bili_auth", "bili_http", "cache_files", "comment_context", "day_schedules", "event_runtime", "processed_keys", "people", "affection", "memory_docs", "states",
+        "_running", "_special_follow_task", "activities", "activity_logs", "app", "bili_auth", "bili_http", "cache_files", "comment_context", "companion_bridge", "day_schedules", "event_runtime", "processed_keys", "people", "affection", "memory_docs", "states",
         "layered_runtime", "memories", "memory_startup", "private_inbox", "private_poll",
         "settings", "share_reaction", "share_session", "summaries", "yt_dlp_updater",
     })
@@ -168,10 +168,110 @@ class Runner(HostView):
                         "避免重载后立即重试接口"
                     )
             self._host._running = True
+            self._register_companion_activities()
             self.task = asyncio.create_task(
                 self.main_loop(), name=MAIN_TASK_NAME
             )
             logger.info("[BiliBot] 启动")
+
+    @staticmethod
+    def _activity_row_key(row):
+        if not isinstance(row, dict):
+            return None
+        return (
+            str(row.get("time") or ""),
+            str(row.get("bvid") or ""),
+            str(row.get("season_id") or ""),
+            str(row.get("ep_index") or ""),
+            str(row.get("title") or ""),
+            str(row.get("evaluation_status") or ""),
+        )
+
+    @classmethod
+    def _snapshot_activity_rows(cls, log_obj, days):
+        on_day = getattr(log_obj, "on_day", None)
+        if callable(on_day):
+            rows = []
+            for day in days:
+                rows.extend(on_day(day) or ())
+            return rows
+        return list(log_obj.recent() or ())
+
+    @classmethod
+    def _newly_added_rows(cls, before, after):
+        """Extract rows appended to ``after`` relative to ``before``.
+
+        Works identically for unbounded SQLite ``on_day()`` queries and capped
+        JSON-fallback logs (where appending evicts oldest rows from the front).
+        """
+        if not after:
+            return []
+        if not before:
+            return list(after)
+        b_keys = [cls._activity_row_key(row) for row in before]
+        a_keys = [cls._activity_row_key(row) for row in after]
+        max_overlap = min(len(b_keys), len(a_keys))
+        for overlap in range(max_overlap, 0, -1):
+            if b_keys[-overlap:] == a_keys[:overlap]:
+                return list(after[overlap:])
+        return list(after)
+
+    def _register_companion_activities(self):
+        try:
+            bridge = self.companion_bridge
+        except AttributeError:
+            return
+        if bridge is None:
+            return
+
+        async def _exec_proactive(_ctx, _request):
+            if not self._running or not self.bili_http._has_cookie():
+                return bridge.build_activity_receipt("cancelled", "B站账号未就绪或未运行，本次未浏览。")
+            start_day = datetime.now().strftime("%Y-%m-%d")
+            before_rows = self._snapshot_activity_rows(self.activity_logs.watch, (start_day,))
+            task = self.activities._run_activity_now("proactive", max_watch=1)
+            if task is None:
+                return bridge.build_activity_receipt("cancelled", "当前已经在看B站视频，避免重复触发。")
+            await task
+            end_day = datetime.now().strftime("%Y-%m-%d")
+            days = (start_day,) if end_day == start_day else (start_day, end_day)
+            after_rows = self._snapshot_activity_rows(self.activity_logs.watch, days)
+            added = self._newly_added_rows(before_rows, after_rows)
+            items = [
+                f"看了《{row.get('title', '')}》（{row.get('score', '?')}/10）"
+                for row in added if isinstance(row, dict) and row.get("evaluation_status") != "failed"
+            ]
+            if items:
+                return bridge.build_activity_receipt("completed", f"在B站看了 {len(items)} 个视频。", items)
+            return bridge.build_activity_receipt("completed", "逛了一会儿B站，但没有找到合适的新视频。")
+
+        async def _exec_bangumi(_ctx, _request):
+            if not self._running or not self.bili_http._has_cookie():
+                return bridge.build_activity_receipt("cancelled", "B站账号未就绪或未运行，本次未追番。")
+            start_day = datetime.now().strftime("%Y-%m-%d")
+            before_rows = self._snapshot_activity_rows(self.activity_logs.bangumi, (start_day,))
+            task = self.activities._run_activity_now("bangumi", max_episodes=1)
+            if task is None:
+                return bridge.build_activity_receipt("cancelled", "当前已经在看番，避免重复触发。")
+            await task
+            end_day = datetime.now().strftime("%Y-%m-%d")
+            days = (start_day,) if end_day == start_day else (start_day, end_day)
+            after_rows = self._snapshot_activity_rows(self.activity_logs.bangumi, days)
+            added = self._newly_added_rows(before_rows, after_rows)
+            items = [
+                f"看了《{row.get('title', '')}》第{row.get('ep_index', '?')}话（{row.get('score', '?')}/10）"
+                for row in added if isinstance(row, dict) and row.get("evaluation_status") != "failed"
+            ]
+            if items:
+                return bridge.build_activity_receipt("completed", f"在B站追了 {len(items)} 集番。", items)
+            return bridge.build_activity_receipt("completed", "看了一眼追番列表，暂时没有新看成的一集。")
+
+        bridge.register_external_activities(
+            self._host,
+            run_proactive=_exec_proactive,
+            run_bangumi=_exec_bangumi,
+            is_ready=lambda: bool(self._running and self.bili_http._has_cookie()),
+        )
 
     async def stop(self):
         async with self.start_lock:
@@ -206,6 +306,16 @@ class Runner(HostView):
         logger.info("[BiliBot] 停止")
 
     async def terminate(self):
+        try:
+            bridge = self.companion_bridge
+        except AttributeError:
+            bridge = None
+        if bridge is not None:
+            try:
+                bridge.unregister_external_activities()
+                bridge.invalidate_projection()
+            except Exception as exc:
+                logger.warning(f"[BiliBot] 外部陪伴桥注销异常: {exc}")
         await self.stop()
         self.yt_dlp_updater.cancel()
         # 分享视频的观看/评价任务会调模型和发消息，停用后不能继续跑。
@@ -281,11 +391,24 @@ class Runner(HostView):
         except Exception as e:
             logger.error(f"[BiliBot] 日终清算异常: {e}", exc_info=True)
 
+    async def _sync_companion_bridge_tick(self):
+        try:
+            bridge = self.companion_bridge
+        except AttributeError:
+            return
+        if bridge is None or not bridge.enabled():
+            return
+        needs_registration = getattr(bridge, "needs_activity_registration", None)
+        if callable(needs_registration) and needs_registration():
+            self._register_companion_activities()
+        await bridge.refresh_role_projection()
+
     async def main_loop(self):
         """走一轮主干（例行检查和定时活动都在 activities._scheduler 里），睡一会，再走。"""
         logger.info("[BiliBot] 主循环开始")
         while self._running:
             try:
+                await self._sync_companion_bridge_tick()
                 scheduler, now = self.activities._scheduler(), datetime.now()
                 await scheduler.tick(now)
                 await asyncio.sleep(60 if scheduler.phase(now) == "asleep" else self.settings.get("POLL_INTERVAL"))

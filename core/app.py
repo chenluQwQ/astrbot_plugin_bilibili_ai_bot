@@ -32,7 +32,7 @@ class BotApp(HostView):
     HOST_API = frozenset({
         "activity_logs", "activities", "affection", "bangumi", "bangumi_memory", "processed_keys", "people", "memory_docs", "states",
         "bili_auth", "bili_bangumi", "bili_comments", "bili_dynamics", "bili_http", "bili_lookups", "bili_messages",
-        "bili_users", "bili_videos", "cache_files", "comment_context", "day_schedules", "dynamic_post", "environment",
+        "bili_users", "bili_videos", "cache_files", "comment_context", "companion_bridge", "day_schedules", "dynamic_post", "environment",
         "json_store",
         "memories", "memory_entry", "memory_recall", "mood", "now_doing", "owner_recommend", "proactive_browse",
         "qq_chat", "roles", "schedule_files", "schedule_rules", "share", "share_links", "share_reaction",
@@ -422,6 +422,16 @@ class BotApp(HostView):
 
     def share_scene(self, event):
         return self.share_session._share_scene(event)
+
+    def should_stop_private_share_event(self):
+        try:
+            bridge = self.companion_bridge
+        except AttributeError:
+            bridge = None
+        if bridge is not None:
+            return bridge.should_stop_private_share_event()
+        mode = str(self.settings.get("BILI_SHARE_PRIVATE_STOP_EVENT") or "auto").strip().lower()
+        return mode != "never"
 
     # QQ 对话调模型前
     async def maybe_trigger_proactive_from_llm(self, event, req):

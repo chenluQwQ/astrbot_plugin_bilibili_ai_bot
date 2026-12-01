@@ -1842,6 +1842,20 @@
       "ENABLE_BILI_SHARE_PARSE": true
     }
   },
+  "BILI_SHARE_PRIVATE_STOP_EVENT": {
+    "description": "【分享解析】私聊解析 B站链接后是否阻断后续聊天",
+    "type": "string",
+    "default": "auto",
+    "options": [
+      "auto",
+      "always",
+      "never"
+    ],
+    "hint": "auto：独立运行时阻断重复回复，检测到外部陪伴插件时自动放行以免截断对话；always：始终阻断；never：始终放行。",
+    "condition": {
+      "ENABLE_BILI_SHARE_PARSE": true
+    }
+  },
   "ENABLE_OWNER_RECOMMEND": {
     "description": "【给主人分享】给主人分享视频",
     "type": "bool",
@@ -2314,11 +2328,12 @@
     "description": "【图片生成】生图后端",
     "type": "string",
     "default": "openai",
-    "hint": "能在聊天里直接回图的模型选 chat/completions；只能生图的选 images/generations。NovelAI 只在手动 /bili动态 时用。",
+    "hint": "能在聊天里直接回图的模型选 chat/completions；只能生图的选 images/generations；安装外部生图插件时可选 nai_plugin 委托配图；NovelAI 只在手动 /bili动态 时用。",
     "options": [
       "openai",
       "openai_images",
-      "novelai"
+      "novelai",
+      "nai_plugin"
     ]
   },
   "IMAGE_GEN_API_KEY": {
@@ -2649,6 +2664,66 @@
     "hint": "超时后标为「结果不确定」，不自动重试，避免B站已经收到却又发一次。",
     "condition": {
       "BEHAVIOR_BUDGET_ENABLED": true
+    }
+  },
+  "ENABLE_COMPANION_BRIDGE": {
+    "description": "【生态联动】启用可选插件联动桥",
+    "type": "bool",
+    "default": false,
+    "hint": "零硬依赖可选联动：运行时自动发现同实例中已启用的外部陪伴、长期记忆或生图插件；未安装时完全静默退回独立运行。"
+  },
+  "COMPANION_SYNC_PERSONA_MOOD": {
+    "description": "【生态联动】只读同步外部角色人设与心情",
+    "type": "bool",
+    "default": true,
+    "hint": "仅读取脱敏后的公开角色摘要、说话风格与当前心情，不读取任何私聊内容或隐私信息。",
+    "condition": {
+      "ENABLE_COMPANION_BRIDGE": true
+    }
+  },
+  "COMPANION_FOLLOW_REST_SCHEDULE": {
+    "description": "【生态联动】跟随外部陪伴的休息与睡眠时段",
+    "type": "bool",
+    "default": true,
+    "hint": "外部陪伴处于睡眠或忙碌状态时，B站自主调度自动进入休眠窗口，避免深夜违和活跃。",
+    "condition": {
+      "ENABLE_COMPANION_BRIDGE": true
+    }
+  },
+  "COMPANION_REGISTER_ACTIVITIES": {
+    "description": "【生态联动】向陪伴调度注册逛B站与追番活动",
+    "type": "bool",
+    "default": true,
+    "hint": "开启后将有界的看视频/追番能力注册为可选外部活动，并返回结构化活动回执。",
+    "condition": {
+      "ENABLE_COMPANION_BRIDGE": true
+    }
+  },
+  "COMPANION_COORDINATE_SHARE": {
+    "description": "【生态联动】由陪伴通道协同主动分享与转告",
+    "type": "bool",
+    "default": true,
+    "hint": "通过 QQ 给主人推荐视频或转告时，优先尊重陪伴侧勿扰/睡眠时段并走统一发送台账；不可用时自动退回独立 QQ 发送。",
+    "condition": {
+      "ENABLE_COMPANION_BRIDGE": true
+    }
+  },
+  "COMPANION_SYNC_MEMORY": {
+    "description": "【生态联动】同步公开B站经历与日记到外部记忆",
+    "type": "bool",
+    "default": true,
+    "hint": "将看完视频、追番、发动态和每日小结以 source_surface=bilibili 幂等推送到外部长期记忆插件（仅公开经历，未安装时自动跳过）。",
+    "condition": {
+      "ENABLE_COMPANION_BRIDGE": true
+    }
+  },
+  "COMPANION_DELEGATE_IMAGE_GEN": {
+    "description": "【生态联动】动态配图优先委托外部生图插件",
+    "type": "bool",
+    "default": false,
+    "hint": "发动态需要生成插画时，优先尝试委托同实例的外部生图插件；未安装或失败时自动回退本地生图配置。",
+    "condition": {
+      "ENABLE_COMPANION_BRIDGE": true
     }
   },
   "PROXY_URL": {

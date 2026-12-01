@@ -39,7 +39,7 @@ class DynamicPost(HostView):
     """一个插件一个：同时只发一条，锁在这里。"""
 
     HOST_API = frozenset({"states", 
-        "activity_logs", "bili_dynamics", "bili_videos", "daily_plan", "dynamic_log", "event_runtime", "json_store",
+        "activity_logs", "bili_dynamics", "bili_videos", "companion_bridge", "daily_plan", "dynamic_log", "event_runtime", "json_store",
         "memories", "memory_writer", "models", "mood", "now_doing", "schedule_rules", "settings",
         "web_search",
     })
@@ -143,6 +143,19 @@ class DynamicPost(HostView):
             "dynamic", memory_text, source="bilibili", memory_type="dynamic", extra=extra)
         if video_tag:
             await self.memories.add_tag(POSTED_DYNAMIC, tag=video_tag, types={"video"})
+        try:
+            bridge = self.companion_bridge
+        except AttributeError:
+            bridge = None
+        if bridge is not None and bridge.enabled():
+            await bridge.sync_experience(
+                "dynamic_post",
+                title=entry.get("video_title") or "B站动态",
+                summary=text,
+                bvid=entry.get("bvid", ""),
+                dynamic_id=str(entry.get("dynamic_id") or entry.get("idea_key") or ""),
+                occurred_at=entry["time"],
+            )
         logger.info("[BiliBot] 🎉 动态发布完成！")
 
     def comment_syncs(self) -> bool:
@@ -529,7 +542,7 @@ class DynamicPost(HostView):
         search_rounds = self._search_rounds()
         cover_ids = [item["id"] for item in ideas if item.get("pic")]
         image_lines = ["- none：不配图。多数动态不需要图"]
-        if self._images.config_tuple()[1]:
+        if self._images.is_ready():
             image_lines.append("- generate：生成一张插画。只在内容里有一个具体画面、图能补上文字说不出来的东西时用")
         image_lines.append("- video_cover：附上你挑的那条想法的封面，只有标了「有封面」的能用，适合点评或安利它时用")
         search_note = (
@@ -587,7 +600,7 @@ class DynamicPost(HostView):
                 except ContentProtocolError as exc:
                     logger.warning(f"[BiliBot] 动态内容结构校验失败，本次不发: {exc}")
                     return None
-                if content["image"] == "generate" and not self._images.config_tuple()[1]:
+                if content["image"] == "generate" and not self._images.is_ready():
                     content.update(image="none", need_image=False, image_prompt="")
                 if content["decision"] != "search":
                     return content

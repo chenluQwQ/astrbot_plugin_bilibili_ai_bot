@@ -9,7 +9,7 @@ from ..runtime import ActionRequest, EventPriority
 
 
 class OutwardActions(HostView):
-    HOST_API = frozenset({"context", "event_runtime", "settings"})
+    HOST_API = frozenset({"companion_bridge", "context", "event_runtime", "settings"})
 
     async def _execute_proactive_action(
         self, key, kind, target_id, handler, *, metadata=None
@@ -35,7 +35,31 @@ class OutwardActions(HostView):
             )
         return outcome
 
-    async def _send_owner_recommend_qq(self, text, bvid):
+    async def _send_owner_recommend_qq(self, text, bvid, *, title="", reason="", score=None, mood=""):
+        try:
+            bridge = self.companion_bridge
+        except AttributeError:
+            bridge = None
+        if bridge is not None:
+            coordinated = await bridge.coordinate_owner_share(
+                {
+                    "kind": "video_share",
+                    "bvid": str(bvid),
+                    "url": f"https://www.bilibili.com/video/{bvid}",
+                    "text": str(text or ""),
+                    "title": str(title or ""),
+                    "reason": str(reason or ""),
+                    "score": score,
+                    "mood": str(mood or ""),
+                    "external_event_id": f"bili:share:{bvid}",
+                }
+            )
+            if coordinated.get("handled"):
+                logger.info(f"[BiliBot] ✉️ 已通过陪伴通道协同分享给主人：{bvid}")
+                return True
+            if coordinated.get("deferred"):
+                logger.info(f"[BiliBot] 🌙 陪伴通道处于勿扰/睡眠时段，暂缓 QQ 推荐：{bvid}")
+                return False
         umo = str(self.settings.get("OWNER_QQ_UMO") or "").strip()
         if not umo:
             logger.warning("[BiliBot] 跳过 QQ 推荐：未配置 OWNER_QQ_UMO")

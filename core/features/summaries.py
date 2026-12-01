@@ -36,7 +36,7 @@ DAILY_DELIVERY = _Delivery(
 
 
 class Summaries(HostView):
-    HOST_API = frozenset({"activity_digest", "bili_dynamics", "context", "dynamic_log", "dynamic_post", "layered_runtime", "models", "settings", "summary_archive", "summary_image"})
+    HOST_API = frozenset({"activity_digest", "bili_dynamics", "companion_bridge", "context", "dynamic_log", "dynamic_post", "layered_runtime", "models", "settings", "summary_archive", "summary_image"})
 
     async def _persist_cycle_summary(self, kind, period_key, structured, text, delivered):
         layered = getattr(self, "layered_runtime", None)
@@ -353,6 +353,17 @@ class Summaries(HostView):
         delivered = await self._deliver_daily_summary(summary, image_path=image_path)
         self.summary_archive._save_daily_summary_record(summary, delivered, image_path or "", structured)
         await self._persist_cycle_summary("daily", period_key, structured, summary, delivered)
+        try:
+            bridge = self.companion_bridge
+        except AttributeError:
+            bridge = None
+        if bridge is not None and bridge.enabled():
+            await bridge.sync_experience(
+                "daily_summary",
+                title=f"{period_key} B站生活小结",
+                summary=summary,
+                occurred_at=period_key,
+            )
         logger.info(f"[BiliBot] 日总结完成，投递：{delivered or ['仅存档']}")
         return summary, delivered, image_path
 

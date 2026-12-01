@@ -20,7 +20,7 @@ CHANNEL_NAMES = {"comment": "评论", "private": "私信"}
 
 
 class TellOwner(HostView):
-    HOST_API = frozenset({"context", "mood", "roles", "settings"})
+    HOST_API = frozenset({"companion_bridge", "context", "mood", "roles", "settings"})
 
     def __init__(self, host, file: JsonFile | None = None):
         super().__init__(host)
@@ -64,19 +64,44 @@ class TellOwner(HostView):
             if reason not in {"off", "owner"}:
                 logger.info(f"[BiliBot] 想找主人说（{note['mood']}）但这次不发：{reason}")
             return False
-        umo = str(self.settings.get("TELL_OWNER_QQ_UMO") or self.settings.get("OWNER_QQ_UMO") or "").strip()
-        if not umo:
-            logger.info("[BiliBot] 想找主人说，但没填 QQ 窗口（TELL_OWNER_QQ_UMO / OWNER_QQ_UMO），不发")
-            return False
         snippet = str(content or "").strip().replace("\n", " ")
         snippet = snippet[:80] + ("…" if len(snippet) > 80 else "")
         message = f"{note['text']}\n——{username}（UID {uid}）在B站{CHANNEL_NAMES.get(channel, '')}里说：「{snippet}」"
+        delivered_via_bridge = False
         try:
-            from astrbot.api.event import MessageChain
-            await self.context.send_message(umo, MessageChain().message(message))
-        except Exception as exc:
-            logger.warning(f"[BiliBot] 找主人说没发出去: {exc}")
-            return False
+            bridge = self.companion_bridge
+        except AttributeError:
+            bridge = None
+        if bridge is not None:
+            coordinated = await bridge.coordinate_owner_share(
+                {
+                    "kind": "tell_owner",
+                    "mood": note["mood"],
+                    "text": note["text"],
+                    "uid": str(uid),
+                    "username": str(username or ""),
+                    "channel": str(channel or ""),
+                    "snippet": snippet,
+                    "message": message,
+                    "external_event_id": f"bili:tell:{uid}:{int(now)}",
+                }
+            )
+            if coordinated.get("handled"):
+                delivered_via_bridge = True
+            elif coordinated.get("deferred"):
+                logger.info(f"[BiliBot] 🌙 陪伴侧处于勿扰/睡眠时段，暂缓找主人说（{note['mood']}）")
+                return False
+        if not delivered_via_bridge:
+            umo = str(self.settings.get("TELL_OWNER_QQ_UMO") or self.settings.get("OWNER_QQ_UMO") or "").strip()
+            if not umo:
+                logger.info("[BiliBot] 想找主人说，但没填 QQ 窗口（TELL_OWNER_QQ_UMO / OWNER_QQ_UMO），不发")
+                return False
+            try:
+                from astrbot.api.event import MessageChain
+                await self.context.send_message(umo, MessageChain().message(message))
+            except Exception as exc:
+                logger.warning(f"[BiliBot] 找主人说没发出去: {exc}")
+                return False
         today = datetime.fromtimestamp(now).strftime("%Y-%m-%d")
 
         def add(data):

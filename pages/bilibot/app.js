@@ -101,7 +101,7 @@ const PAGE_KEYS = {
     "BILI_SHARE_PARSE_MANUAL_TRIGGER_ENABLED", "BILI_SHARE_PARSE_LLM_TRIGGER_ENABLED", "BILI_SHARE_PENDING_MAX_AGE",
     "BILI_SHARE_PARSE_SEND_VIDEO", "BILI_SHARE_PARSE_SEGMENT_SECONDS", "BILI_SHARE_PARSE_MAX_SEGMENTS",
     "BILI_SHARE_PARSE_MAX_VIDEO_MB", "BILI_SHARE_PARSE_VIDEO_MAX_HEIGHT", "BILI_SHARE_PARSE_COOLDOWN",
-    "BILI_SHARE_PARSE_AUTO_WATCH",
+    "BILI_SHARE_PARSE_AUTO_WATCH", "BILI_SHARE_PRIVATE_STOP_EVENT",
   ],
   autonomy: [
     "ENABLE_PROACTIVE", "PROACTIVE_VIDEO_COUNT", "PROACTIVE_DAILY_LIMIT", "PROACTIVE_TIMES_COUNT",
@@ -1051,7 +1051,8 @@ const OPTION_LABELS = {
   DAILY_SUMMARY_MODE: { archive: "只写进记忆", qq: "QQ 私聊发给主人", dynamic: "发成 B站动态", both: "QQ + B站动态" },
   WEEKLY_SUMMARY_MODE: { qq: "QQ 私聊发给主人", dynamic: "发成 B站动态", both: "QQ + B站动态" },
   VIDEO_VISUAL_ANALYSIS_POLICY: { when_text_insufficient: "有字幕就只读字幕", always: "每次都看视频" },
-  IMAGE_GEN_BACKEND: { openai: "OpenAI 兼容接口（chat/completions）", openai_images: "OpenAI 兼容接口（images/generations）", novelai: "NovelAI" },
+  IMAGE_GEN_BACKEND: { openai: "OpenAI 兼容接口（chat/completions）", openai_images: "OpenAI 兼容接口（images/generations）", novelai: "NovelAI", nai_plugin: "外部生图插件（可选联动）" },
+  BILI_SHARE_PRIVATE_STOP_EVENT: { auto: "自动（有陪伴插件时放行）", always: "总是阻断后续聊天", never: "从不阻断后续聊天" },
   WEB_SEARCH_BACKEND: { tavily: "Tavily", firecrawl: "Firecrawl", grok: "Grok", perplexity: "Perplexity", bocha: "博查", exa: "Exa", deepseek: "DeepSeek", custom: "自定义接口" },
   VIDEO_VISION_FORMAT: { auto: "自动探测", openai: "OpenAI video_url", file: "OpenAI file", qwen: "通义千问 / vLLM", gemini: "Gemini 兼容层", none: "不直读，只截帧" },
 };
@@ -1073,7 +1074,8 @@ const UI_COPY = {
   VIDEO_VISUAL_ANALYSIS_POLICY: { hint: "每次都看：视频模型看画面、听声音；有字幕就只读字幕：省钱，但不知道画面" },
   VIDEO_VISION_AUDIO: { hint: "上传给视频模型的片段带声音，模型能听到讲话和音乐；截图分析听不到" },
   VIDEO_VISION_FORMAT: { hint: "按你的模型或网关支持的选。不确定就选「自动探测」：挨个试，第一个成功的记下来。选错也不会坏，会自动改用截帧" },
-  IMAGE_GEN_BACKEND: { hint: "能在聊天回复里直接给图的模型选 chat/completions；只能生图、不能聊天的模型选 images/generations。NovelAI 只在手动 /bili动态 时能生图" },
+  IMAGE_GEN_BACKEND: { hint: "能在聊天回复里直接给图的模型选 chat/completions；只能生图、不能聊天的模型选 images/generations；已装外部生图插件可选外部生图插件；NovelAI 只在手动 /bili动态 时能生图" },
+  BILI_SHARE_PRIVATE_STOP_EVENT: { hint: "独立运行时选「自动」会阻断重复回复；同时装了外部陪伴插件时自动放行，不截断对方回复" },
 };
 
 // schema 的 condition 只能写「等于」；这几项要的是「不等于」，只在管理页里藏
@@ -1889,7 +1891,7 @@ function renderInteraction() {
       ${renderConfigSection("私信检查频率", "多久查一次新私信、每次处理多少条", ["PRIVATE_MESSAGE_POLL_INTERVAL", "PRIVATE_MESSAGE_IDLE_POLL_INTERVAL", "PRIVATE_MESSAGE_ACTIVE_WINDOW", "PRIVATE_MESSAGE_MAX_PER_POLL", "PRIVATE_MESSAGE_MAX_MESSAGE_AGE"], "clock")}
     </div>
     ${renderConfigSection("私信里看视频和查询", "收到视频分享时去看、按要求搜视频和UP主、看完后私信分享给主人", ["PRIVATE_MESSAGE_AUTO_WATCH_VIDEO", "PRIVATE_MESSAGE_BILI_SEARCH_ENABLED", "PRIVATE_MESSAGE_BILI_SEARCH_LIMIT", "BILI_PRIVATE_SHARE_TOOL_ENABLED", "BILI_PRIVATE_SHARE_COOLDOWN"], "search")}
-    ${renderConfigSection("QQ 视频分享解析", "QQ 聊天里出现B站链接时解析视频：怎么触发、要不要发视频片段、片段大小限制", ["ENABLE_BILI_SHARE_PARSE", "BILI_SHARE_PARSE_AUTO_TRIGGER_ENABLED", "BILI_SHARE_PARSE_MANUAL_TRIGGER_ENABLED", "BILI_SHARE_PARSE_LLM_TRIGGER_ENABLED", "BILI_SHARE_PENDING_MAX_AGE", "BILI_SHARE_PARSE_SEND_VIDEO", "BILI_SHARE_PARSE_SEGMENT_SECONDS", "BILI_SHARE_PARSE_MAX_SEGMENTS", "BILI_SHARE_PARSE_MAX_VIDEO_MB", "BILI_SHARE_PARSE_VIDEO_MAX_HEIGHT", "BILI_SHARE_PARSE_COOLDOWN", "BILI_SHARE_PARSE_AUTO_WATCH"], "search")}`;
+    ${renderConfigSection("QQ 视频分享解析", "QQ 聊天里出现B站链接时解析视频：怎么触发、要不要发视频片段、片段大小限制", ["ENABLE_BILI_SHARE_PARSE", "BILI_SHARE_PARSE_AUTO_TRIGGER_ENABLED", "BILI_SHARE_PARSE_MANUAL_TRIGGER_ENABLED", "BILI_SHARE_PARSE_LLM_TRIGGER_ENABLED", "BILI_SHARE_PENDING_MAX_AGE", "BILI_SHARE_PARSE_SEND_VIDEO", "BILI_SHARE_PARSE_SEGMENT_SECONDS", "BILI_SHARE_PARSE_MAX_SEGMENTS", "BILI_SHARE_PARSE_MAX_VIDEO_MB", "BILI_SHARE_PARSE_VIDEO_MAX_HEIGHT", "BILI_SHARE_PARSE_COOLDOWN", "BILI_SHARE_PARSE_AUTO_WATCH", "BILI_SHARE_PRIVATE_STOP_EVENT"], "search")}`;
 }
 
 const EVENT_STYLES = {
@@ -2570,7 +2572,7 @@ function renderAccount() {
     ${renderConfigSection("主人身份", "用于私信推荐、@主人和安全的跨平台记忆共享校验", ["OWNER_MID", "OWNER_NAME", "OWNER_BILI_NAME"], "heart")}`;
 }
 
-const BASIC_GROUP_ORDER = ["人设与模型", "记忆向量", "视觉模型", "联网搜索", "图片生成", "日报与周报", "性格演化", "账号与主人", "系统"];
+const BASIC_GROUP_ORDER = ["人设与模型", "记忆向量", "视觉模型", "联网搜索", "图片生成", "日报与周报", "性格演化", "账号与主人", "生态联动", "系统"];
 
 // 基础设置页只放没有专门页面的分类，顺序照 schema
 function basicGroupFor(key, field) {
@@ -2621,14 +2623,14 @@ function renderBasics() {
     }).join("") || `<div class="card empty-search">${icon("search")}<strong>没有匹配的配置</strong><span>换一个关键词试试。</span></div>`}</div>`;
 }
 
-const ALL_CONFIG_GROUPS = ["账号与主人", "人设与模型", "评论回复", "回复筛选", "回复时查资料与记事", "私信", "主动看视频", "番剧", "发动态", "关注动态与特别关注", "日程与作息", "好感度与画像", "记忆清理", "工具调用", "分享解析", "给主人分享", "日报与周报", "性格演化", "联网搜索", "视觉模型", "图片生成", "记忆向量", "安全与隐私", "行为限流", "系统"];
+const ALL_CONFIG_GROUPS = ["账号与主人", "人设与模型", "评论回复", "回复筛选", "回复时查资料与记事", "私信", "主动看视频", "番剧", "发动态", "关注动态与特别关注", "日程与作息", "好感度与画像", "记忆清理", "工具调用", "分享解析", "给主人分享", "日报与周报", "性格演化", "联网搜索", "视觉模型", "图片生成", "记忆向量", "安全与隐私", "行为限流", "生态联动", "系统"];
 
 const ALL_CONFIG_GROUP_ICONS = {
   "账号与主人": "user", "人设与模型": "heart", "评论回复": "message", "回复筛选": "star", "回复时查资料与记事": "search",
   "私信": "message", "主动看视频": "play", "番剧": "video", "发动态": "message", "关注动态与特别关注": "star",
   "日程与作息": "clock", "好感度与画像": "heart", "记忆清理": "trash", "工具调用": "controller", "分享解析": "arrow-right", "给主人分享": "heart",
   "日报与周报": "calendar", "性格演化": "star", "联网搜索": "search", "视觉模型": "video", "图片生成": "sun",
-  "记忆向量": "memory-card", "安全与隐私": "shield", "行为限流": "clock", "系统": "settings",
+  "记忆向量": "memory-card", "安全与隐私": "shield", "行为限流": "clock", "生态联动": "heart", "系统": "settings",
 };
 
 // 分类就是 schema 描述里【】中的那段；对不上的（比如旧配置）放进「系统」

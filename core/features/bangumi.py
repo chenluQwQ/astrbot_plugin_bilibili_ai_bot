@@ -65,7 +65,7 @@ want_dynamic 为 false 时 dynamic_angle、dynamic_kind 都留空。字符串里
 class Bangumi(HostView):
     HOST_API = frozenset({
         "activity_logs", "activities", "bangumi_memory", "bili_auth", "bili_bangumi",
-        "bili_comments", "bili_http", "bili_videos", "config", "dynamic_post", "json_store", "memory_writer",
+        "bili_comments", "bili_http", "bili_videos", "companion_bridge", "config", "dynamic_post", "json_store", "memory_writer",
         "memo_tool", "memo_watch", "models", "now_doing", "outward_actions", "settings", "video_watch", "watch_video",
         "web_search",
     })
@@ -609,6 +609,22 @@ class Bangumi(HostView):
                 logger.info("[BiliBot] 这集没看成，停止看番，下次从这集接着看")
                 break
             scores.append(score)
+            try:
+                bridge = self.companion_bridge
+            except AttributeError:
+                bridge = None
+            if bridge is not None and bridge.enabled():
+                await bridge.sync_experience(
+                    "bangumi_watch",
+                    title=f"{season_info['title']} 第{ep.get('ep_index', '?')}话",
+                    summary=entry.get("review") or entry.get("comment") or entry.get("ep_title") or "",
+                    score=score,
+                    mood=entry.get("mood", ""),
+                    review=entry.get("review", ""),
+                    season_id=str(season_id),
+                    ep_index=str(ep.get("ep_index", "")),
+                    occurred_at=entry["time"],
+                )
 
             # 判断是否继续
             if score < continue_score:

@@ -61,7 +61,7 @@ class BiliBiliBot(Star):
         async for result in self.app.handle_share(event, trigger_mode="auto"):
             handled = True
             yield result
-        if handled:
+        if handled and self.app.should_stop_private_share_event():
             event.stop_event()
 
     @filter.command("bili解析")

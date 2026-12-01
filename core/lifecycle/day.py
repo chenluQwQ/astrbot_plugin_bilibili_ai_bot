@@ -15,6 +15,7 @@ from datetime import datetime
 class SleepWindow:
     start_hour: int
     end_hour: int
+    override_asleep: bool | None = None
 
     def is_asleep_at_minute(self, minute_of_day: int) -> bool:
         start, end = self.start_hour * 60, self.end_hour * 60
@@ -25,6 +26,8 @@ class SleepWindow:
         return minute_of_day >= start or minute_of_day < end
 
     def is_asleep(self, now: datetime) -> bool:
+        if isinstance(self.override_asleep, bool):
+            return self.override_asleep
         return self.is_asleep_at_minute(now.hour * 60 + now.minute)
 
 

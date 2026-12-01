@@ -22,10 +22,12 @@ from .text import normalize_openai_base_url
 
 
 class ImageGen(HostView):
-    HOST_API = frozenset({"settings", "config"})
+    HOST_API = frozenset({"settings", "config", "companion_bridge"})
 
     def config_tuple(self):
         backend = str(self.settings.get("IMAGE_GEN_BACKEND") or "openai").lower().strip()
+        if backend == "nai_plugin":
+            return "nai_plugin", "", "", ""
         if backend in ("novelai", "nai"):
             api_key = self.settings.get("IMAGE_GEN_API_KEY")
             base_url = str(self.settings.get("IMAGE_GEN_API_BASE") or "https://image.novelai.net").strip().rstrip("/")
@@ -39,6 +41,21 @@ class ImageGen(HostView):
         if backend == "openai_images":
             return "openai_images", api_key, base_url, model
         return "openai", api_key, base_url, model
+
+    def _bridge(self):
+        try:
+            return self.companion_bridge
+        except AttributeError:
+            return None
+
+    def is_ready(self) -> bool:
+        backend, api_key, _base_url, _model = self.config_tuple()
+        bridge = self._bridge()
+        if backend == "nai_plugin":
+            return bool(bridge is not None and bridge.can_delegate_image_gen(explicit_backend=True))
+        if bridge is not None and bridge.can_delegate_image_gen(explicit_backend=False):
+            return True
+        return bool(api_key)
 
     @staticmethod
     def _pick_openai_images_result(data):
@@ -178,6 +195,16 @@ class ImageGen(HostView):
 
     async def generate(self, prompt, human_initiated=False):
         backend, api_key, base_url, model = self.config_tuple()
+        bridge = self._bridge()
+        if backend == "nai_plugin":
+            if bridge is None:
+                logger.warning("[BiliBot] 未检测到可用的外部生图插件，本次跳过配图")
+                return None
+            return await bridge.delegate_image_generation(prompt, explicit_backend=True)
+        if bridge is not None and bridge.can_delegate_image_gen(explicit_backend=False):
+            delegated = await bridge.delegate_image_generation(prompt, explicit_backend=False)
+            if delegated:
+                return delegated
         if not api_key or not base_url or not model:
             logger.warning("[BiliBot] 图片生成配置不完整，请填写独立密钥、接口地址和模型名称；本次跳过配图")
             return None

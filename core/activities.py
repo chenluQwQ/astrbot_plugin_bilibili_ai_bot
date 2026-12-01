@@ -133,7 +133,7 @@ class Activities(HostView):
         if scheduler is None:
             scheduler = Scheduler(
                 self.day_schedules._runs,
-                lambda: SleepWindow(int(self.settings.get("SLEEP_START")), int(self.settings.get("SLEEP_END"))),
+                lambda: self.schedule_rules.sleep_window(),
                 grace_minutes=self.schedule_rules._SCHEDULE_TRIGGER_GRACE_MINUTES,
             )
             for kind in SCHEDULED_ACTIVITIES:
