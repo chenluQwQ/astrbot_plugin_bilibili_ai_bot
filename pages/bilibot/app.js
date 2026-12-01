@@ -48,6 +48,8 @@ const state = {
   profiles: [],
   today: {},
   todayDate: "",
+  reevaluatingBvids: new Set(),
+  reevaluatingDay: false,
   interest: {},
   security: {},
   cache: {},
@@ -375,7 +377,7 @@ function buildMock() {
       date: "2026-08-14", today: "2026-08-14", days: ["2026-08-14", "2026-08-13"],
       videos: [
         { time: "10:12", bvid: "BV1PREVIEW01", title: "示例视频：一分钟看懂潮汐", up_name: "示例UP", score: 8, mood: "好奇", review: "月亮拉着海水跑那段动画太直观了，原来一天两次涨潮是这么来的。看完想找潮汐表看看今天几点涨潮。", actions: ["👍点赞", "💬评论"], tname: "科普", failed: false },
-        { time: "10:20", bvid: "BV1PREVIEW02", title: "示例视频：评价失败的一条", up_name: "示例UP2", score: null, score_reason: "", mood: "", review: "", actions: [], tname: "", failed: true },
+        { time: "10:20", bvid: "BV1PREVIEW02", title: "示例视频：评价失败的一条", up_name: "示例UP2", score: null, score_reason: "", mood: "", review: "", actions: [], tname: "动画", failed: true, fail_stage: "模型请求失败", fail_reason: "模型服务连续失败后正在冷却，约 19 秒后自动探测", can_reevaluate: true, diagnostic: { stage: "model_request", stage_label: "模型请求失败", reason: "模型服务连续失败后正在冷却，约 19 秒后自动探测", analysis_basis: "summary_failed", model: "default-provider", elapsed_seconds: 0.12, media_errors: [{ stage: "summary", stage_label: "内容总结", reason: "模型服务连续失败后正在冷却，约 19 秒后自动探测" }], missing_fields: [] } },
       ],
       comments: [
         { time: "10:13", kind: "video", text: "月亮拉海水那段动画好直观", to_user: "", to_text: "", bvid: "BV1PREVIEW01", title: "示例视频：一分钟看懂潮汐", result: "sent", rpid: "1001", deletable: true, delete_state: "" },
@@ -571,6 +573,19 @@ async function apiPost(path, body = {}) {
       const item = mock.today.comments.find((comment) => comment.rpid === body.rpid);
       if (item) item.delete_state = "succeeded";
       return { rpid: body.rpid, delete_state: "succeeded" };
+    }
+    if (path === "today/video/reevaluate") {
+      const targets = body.scope === "day"
+        ? mock.today.videos.filter((item) => item.failed)
+        : mock.today.videos.filter((item) => item.bvid === body.bvid);
+      targets.forEach((item) => Object.assign(item, {
+        failed: false, score: 7.8, mood: "平静如常", review: "重新分析后能看清细节，节奏挺舒服。",
+        fail_stage: "", fail_reason: "", diagnostic: null, can_reevaluate: false,
+      }));
+      if (body.scope === "day") {
+        return { scope: "day", date: body.date || mock.today.date, total: targets.length, succeeded: targets.length, failed: 0, skipped: 0, items: targets.map((v) => ({ bvid: v.bvid, ok: true, video: structuredClone(v) })) };
+      }
+      return { scope: "single", bvid: body.bvid, ok: targets.length > 0, video: targets[0] ? structuredClone(targets[0]) : null };
     }
     if (path === "account/logout") mock.account = { logged_in: false, configured: false, reason: "尚未连接 B站账号" };
     if (path === "schedule/regenerate") return structuredClone(regenerateMockSchedule());
@@ -2250,8 +2265,12 @@ function outerLink(url, text) {
   return /^https?:\/\/[^\s"'<>]+$/i.test(url || "") ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a>` : label;
 }
 
-function todayScore(score, failed) {
-  return failed ? statusPill("评价失败", "red") : score === null || score === undefined || score === "" ? "" : `<span class="today-score">${esc(score)}<small>/10</small></span>`;
+function todayScore(score, failed, failTip = "") {
+  if (failed) {
+    const tip = failTip ? ` title="${esc(failTip)}"` : "";
+    return `<span class="status-pill red"${tip}><i></i>评价失败</span>`;
+  }
+  return score === null || score === undefined || score === "" ? "" : `<span class="today-score">${esc(score)}<small>/10</small></span>`;
 }
 
 // 时间线上的一条：时间、圆标、内容。圆标按种类换图标。
@@ -2259,14 +2278,58 @@ function timelineItem(item, iconName, body, extraClass = "") {
   return `<article class="tl-item ${extraClass}"><time>${esc(item.time)}</time><span class="tl-dot">${icon(iconName)}</span><div class="tl-main">${body}</div></article>`;
 }
 
-function renderTodayVideo(item) {
+const BASIS_LABELS = {
+  video_media: "音视频直读",
+  video_frames: "视频截帧",
+  video_mixed: "直读+截帧",
+  subtitles: "字幕总结",
+  metadata: "仅标题简介",
+  summary_failed: "字幕总结失败",
+  seen_only: "旧观看痕迹",
+};
+
+function renderTodayVideoDiagnostic(item, day) {
+  if (!item.failed) return "";
+  const stage = item.fail_stage || "评价失败";
+  const reason = item.fail_reason || "旧记录未保存具体失败原因，可点击「重新评价」重试";
+  const diag = item.diagnostic || {};
+  const mediaErrors = Array.isArray(diag.media_errors) ? diag.media_errors : [];
+  const missingFields = Array.isArray(diag.missing_fields) ? diag.missing_fields : [];
+  const metaRows = [
+    diag.analysis_basis && `分析依据：${BASIS_LABELS[diag.analysis_basis] || diag.analysis_basis}`,
+    diag.model && `模型：${diag.model}`,
+    typeof diag.elapsed_seconds === "number" && `耗时：${diag.elapsed_seconds}s`,
+    missingFields.length && `缺少字段：${missingFields.join("、")}`,
+  ].filter(Boolean);
+  const busy = state.reevaluatingBvids.has(item.bvid) || state.reevaluatingDay;
+  const hasDetails = metaRows.length || mediaErrors.length || item.can_reevaluate;
+  return `<div class="tl-fail-box">
+    <div class="tl-fail-summary"><span class="tl-fail-stage">${esc(stage)}</span><span class="tl-fail-reason">${esc(reason)}</span></div>
+    ${hasDetails ? `<details class="tl-diag">
+      <summary>查看诊断详情</summary>
+      <div class="tl-diag-body">
+        ${metaRows.length ? `<p class="tl-diag-meta">${metaRows.map(esc).join(" · ")}</p>` : ""}
+        ${mediaErrors.length ? `<ul class="tl-diag-list">${mediaErrors.map((err) => `<li><b>${esc(err.stage_label || err.stage || "环节")}</b>：${esc(err.reason || "")}</li>`).join("")}</ul>` : ""}
+        ${item.can_reevaluate ? `<div class="tl-diag-actions"><button class="button soft tl-reeval-force" data-action="reevaluate-video" data-bvid="${esc(item.bvid)}" data-date="${esc(day)}" data-force="1" type="button" ${busy ? "disabled" : ""}>${icon("refresh")}忽略缓存强制重看</button></div>` : ""}
+      </div>
+    </details>` : ""}
+  </div>`;
+}
+
+function renderTodayVideo(item, day = "") {
   const meta = [item.up_name, item.tname, item.mood && `心情：${item.mood}`].filter(Boolean).map(esc).join(" · ");
+  const failTip = item.failed ? [item.fail_stage, item.fail_reason].filter(Boolean).join("：") : "";
+  const busy = item.failed && (state.reevaluatingBvids.has(item.bvid) || state.reevaluatingDay);
+  const reevalBtn = item.failed && item.can_reevaluate
+    ? `<button class="button soft tl-reeval ${busy ? "is-busy" : ""}" data-action="reevaluate-video" data-bvid="${esc(item.bvid)}" data-date="${esc(day)}" type="button" ${busy ? "disabled" : ""} title="清理失败缓存并重新评价">${icon("refresh")}${busy ? "重评中…" : "重新评价"}</button>`
+    : "";
   return timelineItem(item, "video", `
-    <div class="tl-head"><h3>看了${videoLink(item.bvid, `《${item.title || item.bvid || "未知视频"}》`)}</h3>${todayScore(item.score, item.failed)}</div>
+    <div class="tl-head"><h3>看了${videoLink(item.bvid, `《${item.title || item.bvid || "未知视频"}》`)}</h3>${todayScore(item.score, item.failed, failTip)}${reevalBtn}</div>
     ${meta ? `<p class="tl-meta">${meta}</p>` : ""}
+    ${renderTodayVideoDiagnostic(item, day)}
     ${item.review ? `<p class="tl-text">${esc(item.review)}</p>` : ""}
     ${item.score_reason ? `<p class="tl-meta">打分理由：${esc(item.score_reason)}</p>` : ""}
-    ${(item.actions || []).length ? `<div class="tl-tags">${item.actions.map((action) => `<span>${esc(String(action).replace(/^[^\p{L}\p{N}]+/u, ""))}</span>`).join("")}</div>` : ""}`);
+    ${(item.actions || []).length ? `<div class="tl-tags">${item.actions.map((action) => `<span>${esc(String(action).replace(/^[^\p{L}\p{N}]+/u, ""))}</span>`).join("")}</div>` : ""}`, item.failed ? "is-failed" : "");
 }
 
 const TODAY_COMMENT_TITLES = { reply: "回复了", video: "在视频下面评论", bangumi: "在番剧下面评论", tool: "QQ 里让发的评论" };
@@ -2343,20 +2406,25 @@ function renderToday() {
   const newer = index > 0 ? days[index - 1] : "";
   const picker = `<label class="today-picker">${icon("calendar")}<select data-today-date aria-label="选择日期">${days.map((day) => `<option value="${esc(day)}" ${day === t.date ? "selected" : ""}>${esc(day === t.today ? `${day}（今天）` : day)}</option>`).join("")}</select></label>`;
   const step = (day, label, iconName) => `<button class="icon-button today-step" ${day ? `data-today-go="${esc(day)}"` : "disabled"} type="button" aria-label="${label}">${icon(iconName)}</button>`;
+  const day = t.date || "";
   const entries = [
-    ...videos.map((item) => [item.time, renderTodayVideo(item)]),
+    ...videos.map((item) => [item.time, renderTodayVideo(item, day)]),
     ...comments.map((item) => [item.time, renderTodayComment(item)]),
     ...dynamics.map((item) => [item.time, renderTodayDynamic(item)]),
     ...bangumi.map((item) => [item.time, renderTodayBangumi(item)]),
   ].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
   const unknown = comments.filter((item) => item.result === "unknown").length;
+  const failedVideos = videos.filter((item) => item.failed && item.can_reevaluate);
   const chip = (count, text) => `<span class="today-chip">${text.replace("#", `<b>${fmt(count)}</b>`)}</span>`;
   const weekday = t.date ? "日一二三四五六"[new Date(`${t.date}T12:00:00`).getDay()] : "";
+  const reevalAllBtn = failedVideos.length
+    ? `<button class="button soft tl-reeval-day ${state.reevaluatingDay ? "is-busy" : ""}" data-action="reevaluate-day-videos" data-date="${esc(day)}" type="button" ${state.reevaluatingDay ? "disabled" : ""}>${icon("refresh")}${state.reevaluatingDay ? "批量重评中…" : `重评失败视频（${failedVideos.length}）`}</button>`
+    : "";
   return `<header class="today-head">
       <div><p>${esc(t.date || "")}${weekday ? ` · 星期${weekday}` : ""}</p><h1>${isToday ? "今天的日记" : "那天的日记"}</h1></div>
-      <div class="today-tools">${step(older, "前一天", "arrow-left")}${picker}${step(newer, "后一天", "arrow-right")}${isToday ? "" : button("回到今天", "today-now", "sun")}${button("刷新", "refresh-today", "refresh")}</div>
+      <div class="today-tools">${step(older, "前一天", "arrow-left")}${picker}${step(newer, "后一天", "arrow-right")}${reevalAllBtn}${isToday ? "" : button("回到今天", "today-now", "sun")}${button("刷新", "refresh-today", "refresh")}</div>
     </header>
-    <div class="today-chips">${chip(videos.length, "看了 # 个视频")}${chip(comments.length, "发了 # 条评论")}${chip(bangumi.length, "看了 # 集番")}${chip(dynamics.length, "发了 # 条动态")}${unknown ? `<span class="today-chip is-warn">${fmt(unknown)} 条评论不确定发没发出去</span>` : ""}</div>
+    <div class="today-chips">${chip(videos.length, "看了 # 个视频")}${failedVideos.length ? `<span class="today-chip is-warn"><b>${fmt(failedVideos.length)}</b> 个待重评</span>` : ""}${chip(comments.length, "发了 # 条评论")}${chip(bangumi.length, "看了 # 集番")}${chip(dynamics.length, "发了 # 条动态")}${unknown ? `<span class="today-chip is-warn">${fmt(unknown)} 条评论不确定发没发出去</span>` : ""}</div>
     ${entries.length ? `<section class="card timeline">${entries.map(([, html]) => html).join("")}</section>`
       : `<section class="today-empty"><strong>(｡･ω･｡)</strong><p>${isToday ? "还没开始今天的冲浪" : "这天什么都没做，在发呆"}</p></section>`}
     ${renderTodayIdeas(ideas, isToday)}`;
@@ -2822,6 +2890,8 @@ async function handleAction(action, source = null) {
   if (action === "refresh-today") return refreshAndRender("today", "已刷新");
   if (action === "today-now") { state.todayDate = ""; return refreshAndRender("today", "回到今天"); }
   if (action === "delete-comment") return deleteTodayComment(source?.dataset.rpid || "");
+  if (action === "reevaluate-video") return reevaluateTodayVideo(source?.dataset.bvid || "", source?.dataset.date || "", source?.dataset.force === "1");
+  if (action === "reevaluate-day-videos") return reevaluateTodayDayVideos(source?.dataset.date || "");
   if (action === "refresh-security") return refreshAndRender("security", "安全审计已刷新");
   if (action === "open-tool-picker") return openToolPicker();
   if (action === "refresh-account") return refreshAndRender("account", state.account?.logged_in ? "账号连接正常" : "账号仍未连接");
@@ -2923,6 +2993,70 @@ async function deleteTodayComment(rpid) {
     toast("没有删掉", error.message || "请检查插件日志", "error");
   }
   await refreshAndRender("today");
+}
+
+async function reevaluateTodayVideo(bvid, day = "", forceRewatch = false) {
+  if (!bvid || state.reevaluatingBvids.has(bvid) || state.reevaluatingDay) return;
+  state.reevaluatingBvids.add(bvid);
+  renderCurrentPage();
+  try {
+    const result = await apiPost("today/video/reevaluate", {
+      scope: "single",
+      bvid,
+      date: day || state.today?.date || "",
+      force_rewatch: Boolean(forceRewatch),
+    });
+    if (result?.ok) {
+      const score = result.video?.score;
+      toast("重新评价完成", score !== null && score !== undefined ? `最新评分：${score}/10` : "已更新日记记录");
+    } else {
+      toast("重新评价仍未成功", result?.message || result?.video?.fail_reason || "请展开诊断详情查看原因", "error");
+    }
+  } catch (error) {
+    toast("重新评价失败", error.message || "请检查模型或网络状态", "error");
+  } finally {
+    state.reevaluatingBvids.delete(bvid);
+    await refreshAndRender("today");
+  }
+}
+
+async function reevaluateTodayDayVideos(day = "") {
+  if (state.reevaluatingDay) return;
+  const targetDate = day || state.today?.date || "";
+  const count = (state.today?.videos || []).filter((item) => item.failed && item.can_reevaluate).length;
+  if (!count) {
+    toast("没有待重评视频", "这天没有失败的视频记录");
+    return;
+  }
+  const ok = await confirmModal(
+    "批量重新评价失败视频",
+    `将依次清理 ${count} 个失败视频的失效缓存并重新分析评价（已具备有效缓存的视频会直接复用内容，不重复下载）。`,
+    "开始重评",
+  );
+  if (!ok) return;
+  state.reevaluatingDay = true;
+  renderCurrentPage();
+  try {
+    const result = await apiPost("today/video/reevaluate", {
+      scope: "day",
+      date: targetDate,
+      force_rewatch: false,
+    });
+    const okCount = num(result?.succeeded);
+    const failCount = num(result?.failed);
+    if (okCount > 0 && failCount === 0) {
+      toast("批量重新评价完成", `全部 ${okCount} 个视频已恢复评分`);
+    } else if (okCount > 0) {
+      toast("批量重新评价部分完成", `成功 ${okCount} 个，仍有 ${failCount} 个失败`, "error");
+    } else {
+      toast("未能恢复评价", `共尝试 ${num(result?.total)} 个视频，请展开诊断详情排查原因`, "error");
+    }
+  } catch (error) {
+    toast("批量重评失败", error.message || "请检查插件日志", "error");
+  } finally {
+    state.reevaluatingDay = false;
+    await refreshAndRender("today");
+  }
 }
 
 async function refreshAndRender(page, message) {

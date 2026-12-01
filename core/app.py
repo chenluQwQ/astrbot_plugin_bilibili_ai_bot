@@ -58,6 +58,8 @@ class BotApp(HostView):
         self.extension_dispatcher = None
         # /bili登录 生成的二维码，等 /bili确认
         self.login_qrcode_key = None
+        # 「今天」页正在重评中的 BV 集合，防并发重复触发
+        self.reevaluating_bvids = set()
 
     # 配置：AstrBot 的配置对象（改了要 save_config）和读成有类型的 settings
     @property
@@ -384,6 +386,11 @@ class BotApp(HostView):
     async def watch_video(self, video_id, memory_source="tool_watch", *, force_rewatch=False):
         return await self.watch_on_request._watch_video_and_save_memory(
             video_id, memory_source=memory_source, force_rewatch=force_rewatch,
+        )
+
+    async def reevaluate_today_video(self, bvid, *, day="", force_rewatch=False):
+        return await self.watch_on_request.reevaluate_failed_video(
+            bvid, day=day, force_rewatch=force_rewatch,
         )
 
     async def watch_videos_report(self):

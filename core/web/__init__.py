@@ -27,7 +27,7 @@ from .schedule import (
     handle_schedule_regenerate,
 )
 from .status import handle_get_persona_state, handle_get_stats, handle_security_stats
-from .today import handle_delete_comment, handle_get_today
+from .today import handle_delete_comment, handle_get_today, handle_reevaluate_video
 from .tools_page import handle_available_tools
 
 
@@ -77,6 +77,7 @@ def register_webui(plugin_instance: Any, context: Context):
         ("schedule/override", "POST", handle_schedule_override, "Save edited today's schedule"),
         ("today", "GET", handle_get_today, "What BiliBot did on one day"),
         ("today/comment/delete", "POST", handle_delete_comment, "Delete one comment BiliBot posted"),
+        ("today/video/reevaluate", "POST", handle_reevaluate_video, "Re-evaluate failed today video(s)"),
         ("security/stats", "GET", handle_security_stats, "BiliBot security statistics"),
         ("tools/available", "GET", handle_available_tools, "Available AstrBot tools for BiliBot"),
         ("extensions", "GET", handle_extensions_list, "List isolated BiliBot extensions"),

@@ -130,6 +130,50 @@ class ActivityLog:
             self._conn.commit()
         return self.recent()
 
+    def replace_latest(self, predicate, entry: dict, *, day: str = "") -> bool:
+        """原地替换满足 ``predicate`` 的最新一条记录；找不到则返回 False（由调用方决定是否 append）。"""
+        if self._conn is None:
+            replaced = False
+
+            def swap(data):
+                nonlocal replaced
+                rows = _dicts(data)
+                for idx in range(len(rows) - 1, -1, -1):
+                    item = rows[idx]
+                    if day and not _stamp(item).startswith(day):
+                        continue
+                    if predicate(item):
+                        rows[idx] = entry
+                        replaced = True
+                        break
+                return rows[-self.keep:]
+
+            self._file.update(swap, [])
+            return replaced
+        if day:
+            rows = self._conn.execute(
+                "SELECT id, data FROM activity_log WHERE kind=? AND at>=? AND at<? ORDER BY at DESC, id DESC",
+                (self.kind, day, day + "\ufffd"),
+            ).fetchall()
+        else:
+            rows = self._conn.execute(
+                "SELECT id, data FROM activity_log WHERE kind=? ORDER BY at DESC, id DESC LIMIT ?",
+                (self.kind, self.keep),
+            ).fetchall()
+        for row_id, raw in rows:
+            try:
+                item = json.loads(raw)
+            except (TypeError, ValueError):
+                continue
+            if isinstance(item, dict) and predicate(item):
+                self._conn.execute(
+                    "UPDATE activity_log SET at=?, data=?, fp=? WHERE id=?",
+                    (_stamp(entry), json.dumps(entry, ensure_ascii=False), _fingerprint(self.kind, entry), row_id),
+                )
+                self._conn.commit()
+                return True
+        return False
+
     def on_day(self, day: str) -> list[dict]:
         """某一天（``YYYY-MM-DD``）的全部，旧的在前。"""
         if self._conn is None:
