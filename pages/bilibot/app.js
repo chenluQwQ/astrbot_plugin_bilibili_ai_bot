@@ -1,4 +1,6 @@
 import { icon } from "./icons.js";
+import { highlightText, matchesQuery, prepareSearchItem, searchItems } from "./search-engine.js";
+import { buildSearchIndex, SEARCH_CATEGORIES } from "./search-index.js";
 
 const bridge = window.AstrBotPluginPage || null;
 const isPreview = location.search.includes("preview=1") || !bridge;
@@ -12,6 +14,9 @@ const sidebar = document.querySelector("#sidebar");
 const saveDock = document.querySelector("#save-dock");
 const toastRegion = document.querySelector("#toast-region");
 const modalRoot = document.querySelector("#modal-root");
+const searchModalRoot = document.querySelector("#search-modal-root");
+const IS_MAC_PLATFORM = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent || "");
+const GLOBAL_SEARCH_RECENT_KEY = "bilibot_global_search_recent_v1";
 const moduleUrl = new URL(import.meta.url);
 
 function pageAssetUrl(relativePath) {
@@ -71,6 +76,14 @@ const state = {
   extensionPage: "dashboard",
   extensionSchema: null,
   extensionLoading: false,
+  globalSearchOpen: false,
+  globalSearchQuery: "",
+  globalSearchCategory: "all",
+  globalSearchActiveIndex: 0,
+  globalSearchReturnFocus: null,
+  globalSearchIndex: [],
+  globalSearchResults: [],
+  inlineSearchCache: new Map(),
 };
 
 const NAV_ITEMS = [
@@ -748,8 +761,10 @@ function renderSidebar() {
   const running = state.stats.running !== false;
   const accountReady = state.stats.account_connected || state.account?.logged_in;
   const modeExtensions = availableModeExtensions();
-  sidebar.innerHTML = `<div class="sidebar-brand"><div class="brand-mark"><img src="${esc(brandLogoUrl)}" alt="BiliBot" /></div><div class="brand-copy"><strong>BiliBot</strong><span>控制中心</span></div>${renderModeEntry(modeExtensions)}</div><div class="sidebar-state" aria-label="服务状态"><span class="status-dot ${running ? "is-online" : ""}"></span><div><strong>${running ? "服务运行中" : "服务未运行"}</strong><span>${accountReady ? "账号链路已配置" : "等待连接账号"}</span></div></div><div class="nav-label">管理</div><nav class="nav-list">${NAV_ITEMS.map(([id, iconName, label, hint]) => `<button class="nav-item ${state.currentPage === id ? "is-active" : ""}" data-page="${id}" type="button" title="${esc(hint)}" aria-current="${state.currentPage === id ? "page" : "false"}">${icon(iconName, "nav-icon")}<span>${esc(label)}</span>${id === "basics" && state.dirtyKeys.size ? `<b class="nav-badge">${state.dirtyKeys.size}</b>` : ""}</button>`).join("")}</nav>${renderGuideEntry()}`;
+  const shortcutLabel = IS_MAC_PLATFORM ? "⌘K" : "Ctrl K";
+  sidebar.innerHTML = `<div class="sidebar-brand"><div class="brand-mark"><img src="${esc(brandLogoUrl)}" alt="BiliBot" /></div><div class="brand-copy"><strong>BiliBot</strong><span>控制中心</span></div>${renderModeEntry(modeExtensions)}</div><div class="sidebar-state" aria-label="服务状态"><span class="status-dot ${running ? "is-online" : ""}"></span><div><strong>${running ? "服务运行中" : "服务未运行"}</strong><span>${accountReady ? "账号链路已配置" : "等待连接账号"}</span></div></div><button class="sidebar-search" data-open-global-search type="button" aria-label="全局搜索页面与配置（${shortcutLabel}）">${icon("search", "sidebar-search-icon")}<span>搜索页面与配置…</span><kbd>${shortcutLabel}</kbd></button><div class="nav-label">管理</div><nav class="nav-list">${NAV_ITEMS.map(([id, iconName, label, hint]) => `<button class="nav-item ${state.currentPage === id ? "is-active" : ""}" data-page="${id}" type="button" title="${esc(hint)}" aria-current="${state.currentPage === id ? "page" : "false"}">${icon(iconName, "nav-icon")}<span>${esc(label)}</span>${id === "basics" && state.dirtyKeys.size ? `<b class="nav-badge">${state.dirtyKeys.size}</b>` : ""}</button>`).join("")}</nav>${renderGuideEntry()}`;
   sidebar.querySelectorAll("[data-page]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.page)));
+  sidebar.querySelector("[data-open-global-search]")?.addEventListener("click", () => { closeMobileNav(); openGlobalSearch(); });
   sidebar.querySelector("[data-open-guide]")?.addEventListener("click", () => { closeMobileNav(); openGuide(); });
   sidebar.querySelector("[data-enter-extension]")?.addEventListener("click", (event) => enterExtension(event.currentTarget.dataset.enterExtension));
   sidebar.querySelector("[data-open-mode-picker]")?.addEventListener("click", openModePicker);
@@ -799,6 +814,7 @@ async function loadBase() {
     apiGet("config/schema"), apiGet("config"), apiGet("stats"), apiGet("persona/state"),
   ]);
   state.schema = schema || {};
+  state.inlineSearchCache.clear();
   state.config = effectiveConfig(config || {});
   state.draft = structuredClone(state.config);
   state.stats = stats || {};
@@ -810,6 +826,8 @@ async function loadBase() {
   else extensionDiscovery.then((extensions) => { setExtensions(extensions); renderSidebar(); });
   if (standaloneExtensionId && state.extensions.some((item) => item.id === standaloneExtensionId)) {
     state.standalone = true;
+    const mobileSearch = document.querySelector("#mobile-search");
+    if (mobileSearch) mobileSearch.hidden = true;
     await enterExtension(standaloneExtensionId);
     return;
   }
@@ -2592,35 +2610,59 @@ function renderCacheCard() {
   </section>`;
 }
 
-function renderBasics() {
+function preparedInlineField(key, field) {
+  let item = state.inlineSearchCache.get(key);
+  if (!item) {
+    const meta = descriptionMeta(field);
+    const optMap = OPTION_LABELS[key] || {};
+    const options = Array.isArray(field.options)
+      ? field.options.flatMap((opt) => [String(opt), optMap[String(opt)] || ""]).filter(Boolean)
+      : [];
+    item = prepareSearchItem({
+      id: key,
+      key,
+      title: UI_COPY[key]?.label || meta.label || key,
+      breadcrumb: meta.group || "",
+      description: UI_COPY[key]?.hint || field.hint || "",
+      options,
+      aliases: [meta.group || "", String(meta.group || "").split("·")[0].trim()].filter(Boolean),
+    });
+    state.inlineSearchCache.set(key, item);
+  }
+  return item;
+}
+
+function renderBasicsResultsHtml() {
   const assigned = new Set(Object.values(PAGE_KEYS).flat());
   const allEntries = Object.entries(state.schema).filter(([key]) => !assigned.has(key) && isShownKey(key));
-  const query = state.settingsSearch.trim().toLowerCase();
+  const query = state.settingsSearch.trim();
   const filtered = allEntries.filter(([key, field]) => {
     const group = basicGroupFor(key, field);
     if (!group) return false;
     if (!query) return true;
-    return `${key} ${field.description || ""} ${field.hint || ""}`.toLowerCase().includes(query);
+    return matchesQuery(preparedInlineField(key, field), query);
   });
   const groups = Object.fromEntries(BASIC_GROUP_ORDER.map((name) => [name, []]));
   filtered.forEach(([key, field]) => {
     const group = basicGroupFor(key, field);
     if (group) groups[group].push(key);
   });
-  Object.entries(groups).forEach(([name, keys]) => {
-  });
-  return `${pageHead("FOUNDATION", "基础设置", "人设和模型、记忆向量、视觉模型、联网搜索、日报周报等平时不常改的设置。功能相关的设置在各自的页面里。")}
-    ${renderCacheCard()}
-    <section class="settings-search card"><span>${icon("search")}</span><input id="settings-search" type="search" value="${esc(state.settingsSearch)}" placeholder="搜索配置名称、说明或 KEY" aria-label="搜索基础设置" />${state.settingsSearch ? `<button data-action="clear-settings-search" type="button">清除</button>` : ""}</section>
-    <div class="settings-summary"><span>共 ${allEntries.length} 项长期配置</span><span>当前显示 ${filtered.length} 项</span><span>${state.dirtyKeys.size} 项待保存</span></div>
+  return `<div class="settings-summary"><span>共 ${allEntries.length} 项长期配置</span><span>当前显示 ${filtered.length} 项</span><span>${state.dirtyKeys.size} 项待保存</span></div>
     <div class="accordion-list">${BASIC_GROUP_ORDER.map((name, index) => {
       const keys = groups[name];
       if (!keys.length) return "";
       const iconName = ALL_CONFIG_GROUP_ICONS[name] || "settings";
       const evolutionToggle = name === "性格演化" && hasKey("ENABLE_PERSONALITY_EVOLUTION") ? `<div class="settings-inline-toggle"><div><strong>${esc(descriptionMeta(state.schema.ENABLE_PERSONALITY_EVOLUTION).label)}</strong><small>${esc(state.schema.ENABLE_PERSONALITY_EVOLUTION.hint || "")}</small></div>${renderControl("ENABLE_PERSONALITY_EVOLUTION", state.schema.ENABLE_PERSONALITY_EVOLUTION)}</div>` : "";
       const evolutionKeys = name === "性格演化" ? keys.filter((key) => key !== "ENABLE_PERSONALITY_EVOLUTION") : keys;
-      return `<details class="settings-group card" ${query || index < 2 ? "open" : ""}><summary><span class="section-icon">${icon(iconName)}</span><div><strong>${esc(name)}</strong><small>${evolutionKeys.length + (evolutionToggle ? 1 : 0)} 项配置</small></div>${icon("arrow-right")}</summary><div class="settings-group-body"><div class="settings-group-inner">${evolutionToggle}${renderFields(evolutionKeys)}</div></div></details>`;
-    }).join("") || `<div class="card empty-search">${icon("search")}<strong>没有匹配的配置</strong><span>换一个关键词试试。</span></div>`}</div>`;
+      return `<details class="settings-group card" data-settings-group="${esc(name)}" ${query || index < 2 ? "open" : ""}><summary><span class="section-icon">${icon(iconName)}</span><div><strong>${esc(name)}</strong><small>${evolutionKeys.length + (evolutionToggle ? 1 : 0)} 项配置</small></div>${icon("arrow-right")}</summary><div class="settings-group-body"><div class="settings-group-inner">${evolutionToggle}${renderFields(evolutionKeys)}</div></div></details>`;
+    }).join("") || `<div class="card empty-search">${icon("search")}<strong>没有匹配的配置</strong><span>换一个关键词或拼音试试，或按 ${IS_MAC_PLATFORM ? "⌘K" : "Ctrl+K"} 全局搜索。</span></div>`}</div>`;
+}
+
+function renderBasics() {
+  return `${pageHead("FOUNDATION", "基础设置", "人设和模型、记忆向量、视觉模型、联网搜索、日报周报、生态联动等平时不常改的设置。功能相关的设置在各自的页面里。")}
+    ${renderCacheCard()}
+    <section class="settings-search card"><span>${icon("search")}</span><input id="settings-search" type="search" value="${esc(state.settingsSearch)}" placeholder="搜索配置名称、拼音、说明或 KEY" aria-label="搜索基础设置" /><button data-action="clear-settings-search" type="button" ${state.settingsSearch ? "" : "hidden"}>清除</button></section>
+    <div id="basics-results-region">${renderBasicsResultsHtml()}</div>`;
 }
 
 const ALL_CONFIG_GROUPS = ["账号与主人", "人设与模型", "评论回复", "回复筛选", "回复时查资料与记事", "私信", "主动看视频", "番剧", "发动态", "关注动态与特别关注", "日程与作息", "好感度与画像", "记忆清理", "工具调用", "分享解析", "给主人分享", "日报与周报", "性格演化", "联网搜索", "视觉模型", "图片生成", "记忆向量", "安全与隐私", "行为限流", "生态联动", "系统"];
@@ -2639,11 +2681,11 @@ function allConfigGroupOf(field = {}) {
   return ALL_CONFIG_GROUPS.includes(base) ? base : "系统";
 }
 
-function renderAllConfig() {
-  const query = state.allConfigSearch.trim().toLowerCase();
+function renderAllConfigResultsHtml() {
+  const query = state.allConfigSearch.trim();
   const entries = Object.entries(state.schema).filter(([key]) => isShownKey(key));
   const matched = query
-    ? entries.filter(([key, field]) => `${key} ${field.description || ""} ${field.hint || ""}`.toLowerCase().includes(query))
+    ? entries.filter(([key, field]) => matchesQuery(preparedInlineField(key, field), query))
     : entries;
   const buckets = new Map(ALL_CONFIG_GROUPS.map((name) => [name, []]));
   matched.forEach(([key, field]) => {
@@ -2654,12 +2696,17 @@ function renderAllConfig() {
     const keys = buckets.get(name);
     if (!keys.length) return "";
     const dirty = keys.filter((key) => state.dirtyKeys.has(key)).length;
-    return `<details class="settings-group card" ${query || state.allConfigExpanded ? "open" : ""}><summary><span class="section-icon">${icon(ALL_CONFIG_GROUP_ICONS[name] || "settings")}</span><div><strong>${esc(name)}</strong><small>${keys.length} 项配置${dirty ? ` · ${dirty} 项待保存` : ""}</small></div>${icon("arrow-right")}</summary><div class="settings-group-body"><div class="settings-group-inner">${renderFields(keys)}</div></div></details>`;
+    return `<details class="settings-group card" data-settings-group="${esc(name)}" ${query || state.allConfigExpanded ? "open" : ""}><summary><span class="section-icon">${icon(ALL_CONFIG_GROUP_ICONS[name] || "settings")}</span><div><strong>${esc(name)}</strong><small>${keys.length} 项配置${dirty ? ` · ${dirty} 项待保存` : ""}</small></div>${icon("arrow-right")}</summary><div class="settings-group-body"><div class="settings-group-inner">${renderFields(keys)}</div></div></details>`;
   }).join("");
+  return `<div class="settings-summary"><span>共 ${entries.length} 项配置</span><span>当前显示 ${matched.length} 项</span><span>${state.dirtyKeys.size} 项待保存</span></div>
+    <div class="accordion-list">${body || `<div class="card empty-search">${icon("search")}<strong>没有匹配的配置</strong><span>换一个关键词或拼音试试，或按 ${IS_MAC_PLATFORM ? "⌘K" : "Ctrl+K"} 全局搜索。</span></div>`}</div>`;
+}
+
+function renderAllConfig() {
+  const entries = Object.entries(state.schema).filter(([key]) => isShownKey(key));
   return `${pageHead("FULL CONFIG", "全部配置", `共 ${entries.length} 项配置，按功能分类，主要功能在前。改完统一保存。`, state.allConfigExpanded ? button("全部收起", "allconfig-collapse", "arrow-right") : button("全部展开", "allconfig-expand", "menu"))}
-    <section class="settings-search card"><span>${icon("search")}</span><input id="allconfig-search" type="search" value="${esc(state.allConfigSearch)}" placeholder="搜索配置名称、说明或 KEY" aria-label="搜索全部配置" />${state.allConfigSearch ? `<button data-action="clear-allconfig-search" type="button">清除</button>` : ""}</section>
-    <div class="settings-summary"><span>共 ${entries.length} 项配置</span><span>当前显示 ${matched.length} 项</span><span>${state.dirtyKeys.size} 项待保存</span></div>
-    <div class="accordion-list">${body || `<div class="card empty-search">${icon("search")}<strong>没有匹配的配置</strong><span>换一个关键词试试。</span></div>`}</div>`;
+    <section class="settings-search card"><span>${icon("search")}</span><input id="allconfig-search" type="search" value="${esc(state.allConfigSearch)}" placeholder="搜索配置名称、拼音、说明或 KEY" aria-label="搜索全部配置" /><button data-action="clear-allconfig-search" type="button" ${state.allConfigSearch ? "" : "hidden"}>清除</button></section>
+    <div id="allconfig-results-region">${renderAllConfigResultsHtml()}</div>`;
 }
 
 function bindConfigControls(root = content) {
@@ -2768,8 +2815,38 @@ function bindStepperControls(root = content) {
   }));
 }
 
+function bindTimeLists(root = content) {
+  root.querySelectorAll("[data-time-list]").forEach((list) => {
+    const key = list.dataset.timeList;
+    const commit = () => setDraft(key, [...list.querySelectorAll("[data-time-index]")].map((node) => node.value).filter(Boolean));
+    list.querySelectorAll("[data-time-index]").forEach((node) => node.addEventListener("change", commit));
+    list.querySelectorAll("[data-time-remove]").forEach((node) => node.addEventListener("click", () => {
+      const values = [...list.querySelectorAll("[data-time-index]")].map((input) => input.value).filter(Boolean);
+      values.splice(num(node.dataset.timeRemove), 1);
+      setDraft(key, values);
+      renderCurrentPage();
+    }));
+  });
+  root.querySelectorAll("[data-time-add]").forEach((node) => node.addEventListener("click", () => {
+    const key = node.dataset.timeAdd;
+    const values = Array.isArray(currentValue(key)) ? [...currentValue(key)] : [];
+    values.push("12:00");
+    setDraft(key, values);
+    renderCurrentPage();
+  }));
+}
+
+function bindConfigRegion(region = content, { includeActions = true } = {}) {
+  bindConfigControls(region);
+  bindStepperControls(region);
+  bindTimeLists(region);
+  if (includeActions) {
+    region.querySelectorAll("[data-action]").forEach((node) => node.addEventListener("click", () => handleAction(node.dataset.action, node)));
+  }
+}
+
 function bindContent() {
-  bindConfigControls();
+  bindConfigRegion(content, { includeActions: false });
   if (state.currentPage === "autonomy") bindRingInteractions();
   content.querySelectorAll("[data-action]").forEach((node) => node.addEventListener("click", () => handleAction(node.dataset.action, node)));
   content.querySelector("[data-today-date]")?.addEventListener("change", (event) => {
@@ -2819,45 +2896,27 @@ function bindContent() {
       }
     });
   });
-  bindStepperControls(content);
-  content.querySelectorAll("[data-time-list]").forEach((list) => {
-    const key = list.dataset.timeList;
-    const commit = () => setDraft(key, [...list.querySelectorAll("[data-time-index]")].map((node) => node.value).filter(Boolean));
-    list.querySelectorAll("[data-time-index]").forEach((node) => node.addEventListener("change", commit));
-    list.querySelectorAll("[data-time-remove]").forEach((node) => node.addEventListener("click", () => {
-      const values = [...list.querySelectorAll("[data-time-index]")].map((input) => input.value).filter(Boolean);
-      values.splice(num(node.dataset.timeRemove), 1);
-      setDraft(key, values);
-      renderCurrentPage();
-    }));
-  });
-  content.querySelectorAll("[data-time-add]").forEach((node) => node.addEventListener("click", () => {
-    const key = node.dataset.timeAdd;
-    const values = Array.isArray(currentValue(key)) ? [...currentValue(key)] : [];
-    values.push("12:00");
-    setDraft(key, values);
-    renderCurrentPage();
-  }));
-  const search = content.querySelector("#settings-search");
-  if (search) search.addEventListener("input", () => {
-    state.settingsSearch = search.value;
-    const position = search.selectionStart;
-    content.innerHTML = renderBasics();
-    bindContent();
-    const next = content.querySelector("#settings-search");
-    next?.focus();
-    next?.setSelectionRange(position, position);
-  });
-  const allConfigSearch = content.querySelector("#allconfig-search");
-  if (allConfigSearch) allConfigSearch.addEventListener("input", () => {
-    state.allConfigSearch = allConfigSearch.value;
-    const position = allConfigSearch.selectionStart;
-    content.innerHTML = renderAllConfig();
-    bindContent();
-    const next = content.querySelector("#allconfig-search");
-    next?.focus();
-    next?.setSelectionRange(position, position);
-  });
+  const bindImeSafeSearch = (inputSelector, regionSelector, clearSelector, stateKey, renderRegionHtml) => {
+    const input = content.querySelector(inputSelector);
+    const region = content.querySelector(regionSelector);
+    if (!input || !region) return;
+    const clearBtn = content.querySelector(clearSelector);
+    let composing = false;
+    const apply = () => {
+      state[stateKey] = input.value;
+      if (clearBtn) clearBtn.hidden = !input.value;
+      region.innerHTML = renderRegionHtml();
+      bindConfigRegion(region);
+    };
+    input.addEventListener("compositionstart", () => { composing = true; });
+    input.addEventListener("compositionend", () => { composing = false; apply(); });
+    input.addEventListener("input", (event) => {
+      if (composing || event.isComposing) return;
+      apply();
+    });
+  };
+  bindImeSafeSearch("#settings-search", "#basics-results-region", '[data-action="clear-settings-search"]', "settingsSearch", renderBasicsResultsHtml);
+  bindImeSafeSearch("#allconfig-search", "#allconfig-results-region", '[data-action="clear-allconfig-search"]', "allConfigSearch", renderAllConfigResultsHtml);
   if (state.currentPage === "account" && !state.account?.logged_in) generateQr();
 }
 
@@ -2897,10 +2956,34 @@ async function handleAction(action, source = null) {
   if (action === "refresh-security") return refreshAndRender("security", "安全审计已刷新");
   if (action === "open-tool-picker") return openToolPicker();
   if (action === "refresh-account") return refreshAndRender("account", state.account?.logged_in ? "账号连接正常" : "账号仍未连接");
-  if (action === "clear-settings-search") { state.settingsSearch = ""; renderCurrentPage(); return; }
+  if (action === "clear-settings-search") {
+    state.settingsSearch = "";
+    const input = content.querySelector("#settings-search");
+    const region = content.querySelector("#basics-results-region");
+    if (input && region) {
+      input.value = "";
+      if (source) source.hidden = true;
+      region.innerHTML = renderBasicsResultsHtml();
+      bindConfigRegion(region);
+      input.focus();
+    } else renderCurrentPage();
+    return;
+  }
   if (action === "allconfig-expand") { state.allConfigExpanded = true; renderCurrentPage(); return; }
   if (action === "allconfig-collapse") { state.allConfigExpanded = false; renderCurrentPage(); return; }
-  if (action === "clear-allconfig-search") { state.allConfigSearch = ""; renderCurrentPage(); return; }
+  if (action === "clear-allconfig-search") {
+    state.allConfigSearch = "";
+    const input = content.querySelector("#allconfig-search");
+    const region = content.querySelector("#allconfig-results-region");
+    if (input && region) {
+      input.value = "";
+      if (source) source.hidden = true;
+      region.innerHTML = renderAllConfigResultsHtml();
+      bindConfigRegion(region);
+      input.focus();
+    } else renderCurrentPage();
+    return;
+  }
   if (action === "toggle-secret") {
     const input = source?.closest(".input-with-action")?.querySelector("[data-config-key]");
     if (input) input.type = input.type === "password" ? "text" : "password";
@@ -3322,11 +3405,509 @@ function stopQrPoll() {
   }
 }
 
+function loadRecentSearchIds() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(GLOBAL_SEARCH_RECENT_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((id) => typeof id === "string").slice(0, 5) : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordRecentSearchId(id) {
+  if (!id) return;
+  try {
+    const next = [id, ...loadRecentSearchIds().filter((item) => item !== id)].slice(0, 5);
+    localStorage.setItem(GLOBAL_SEARCH_RECENT_KEY, JSON.stringify(next));
+  } catch {}
+}
+
+function rebuildGlobalSearchIndex() {
+  state.globalSearchIndex = buildSearchIndex({
+    navItems: NAV_ITEMS,
+    autonomyCapabilities: AUTONOMY_CAPABILITIES,
+    pageKeys: PAGE_KEYS,
+    basicGroupOrder: BASIC_GROUP_ORDER,
+    allConfigGroups: ALL_CONFIG_GROUPS,
+    schema: state.schema,
+    uiHidden: UI_HIDDEN,
+    uiCopy: UI_COPY,
+    optionLabels: OPTION_LABELS,
+    currentValue,
+    dirtyKeys: state.dirtyKeys,
+    advancedKeys: ADVANCED_KEYS,
+    extensions: state.extensions,
+    today: state.today,
+  });
+  return state.globalSearchIndex;
+}
+
+function visibleSearchCategories() {
+  const hasExt = state.globalSearchIndex.some((item) => item.category === "extension");
+  return SEARCH_CATEGORIES.filter((cat) => cat.id !== "extension" || hasExt);
+}
+
+const DEFAULT_QUICK_ITEM_IDS = [
+  "page:today",
+  "action:reevaluate-day-videos",
+  "drawer:proactive",
+  "config:LLM_PROVIDER_ID",
+  "action:companion-bridge",
+  "page:account",
+];
+
+function computeGlobalSearchDisplay() {
+  const query = state.globalSearchQuery.trim();
+  const cat = state.globalSearchCategory;
+  const index = state.globalSearchIndex;
+
+  if (!query && cat === "all") {
+    const byId = new Map(index.map((item) => [item.id, item]));
+    const recentItems = loadRecentSearchIds().map((id) => byId.get(id)).filter(Boolean);
+    const recentSet = new Set(recentItems.map((item) => item.id));
+    const quickItems = DEFAULT_QUICK_ITEM_IDS
+      .map((id) => byId.get(id))
+      .filter((item) => item && !recentSet.has(item.id));
+    const sections = [];
+    if (recentItems.length) sections.push({ label: "最近访问", items: recentItems });
+    if (quickItems.length) sections.push({ label: "常用直达", items: quickItems });
+    return { flat: [...recentItems, ...quickItems], sections };
+  }
+
+  const hits = searchItems(index, query, { category: cat, limit: 40 });
+  const flat = hits.map((h) => h.item);
+  return {
+    flat,
+    sections: flat.length ? [{ label: query ? `匹配结果（${flat.length}）` : "全部条目", items: flat }] : [],
+  };
+}
+
+function renderGlobalSearchRow(item, index, query) {
+  const active = index === state.globalSearchActiveIndex;
+  const titleHtml = query ? highlightText(item.title, query) : esc(item.title);
+  const crumbHtml = query ? highlightText(item.breadcrumb, query) : esc(item.breadcrumb);
+  const descText = String(item.description || "");
+  const descShort = descText.length > 90 ? `${descText.slice(0, 90)}…` : descText;
+  const descHtml = descShort ? (query ? highlightText(descShort, query) : esc(descShort)) : "";
+  const keyHtml = item.key ? `<code class="gs-key">${query ? highlightText(item.key, query) : esc(item.key)}</code>` : "";
+  const badgeHtml = item.badge
+    ? `<span class="gs-badge is-${esc(item.badgeTone || "neutral")}">${esc(item.badge)}</span>`
+    : "";
+  return `<button class="gs-row ${active ? "is-active" : ""}" type="button" role="option" aria-selected="${active}" data-gs-index="${index}">
+    <span class="gs-row-icon">${icon(item.icon || "settings")}</span>
+    <span class="gs-row-body">
+      <span class="gs-row-top">
+        <strong class="gs-row-title">${titleHtml}</strong>
+        ${keyHtml}
+      </span>
+      <span class="gs-row-crumb">${crumbHtml}</span>
+      ${descHtml ? `<span class="gs-row-desc">${descHtml}</span>` : ""}
+    </span>
+    <span class="gs-row-end">${badgeHtml}<span class="gs-enter" aria-hidden="true">↵</span></span>
+  </button>`;
+}
+
+function updateGlobalSearchResults() {
+  if (!state.globalSearchOpen || !searchModalRoot) return;
+  const { flat, sections } = computeGlobalSearchDisplay();
+  state.globalSearchResults = flat;
+  if (!flat.length) state.globalSearchActiveIndex = -1;
+  else state.globalSearchActiveIndex = clamp(state.globalSearchActiveIndex, 0, flat.length - 1);
+
+  const listEl = searchModalRoot.querySelector("#global-search-results");
+  const countEl = searchModalRoot.querySelector("#global-search-count");
+  const clearBtn = searchModalRoot.querySelector("#global-search-clear");
+  const query = state.globalSearchQuery.trim();
+  if (clearBtn) clearBtn.hidden = !state.globalSearchQuery;
+
+  const cats = visibleSearchCategories();
+  searchModalRoot.querySelectorAll("[data-gs-cat]").forEach((btn) => {
+    const id = btn.dataset.gsCat;
+    const isActive = id === state.globalSearchCategory;
+    btn.classList.toggle("is-active", isActive);
+    btn.setAttribute("aria-selected", String(isActive));
+    if (query) {
+      const n = searchItems(state.globalSearchIndex, query, { category: id, limit: 999 }).length;
+      const badge = btn.querySelector("em");
+      if (badge) badge.textContent = String(n);
+    } else {
+      const n = id === "all"
+        ? state.globalSearchIndex.length
+        : state.globalSearchIndex.filter((item) => item.category === id).length;
+      const badge = btn.querySelector("em");
+      if (badge) badge.textContent = String(n);
+    }
+  });
+
+  if (countEl) {
+    countEl.textContent = query ? `找到 ${flat.length} 条结果` : `共索引 ${state.globalSearchIndex.length} 项页面、抽屉与配置`;
+  }
+  if (!listEl) return;
+
+  if (!flat.length) {
+    const suggestions = ["主动看视频", "评价失败", "生态联动", "扫码登录", "熔断"];
+    listEl.innerHTML = `<div class="gs-empty">
+      ${icon("search")}
+      <strong>没有找到与「${esc(query)}」匹配的内容</strong>
+      <span>支持中文关键词、全拼/首字母（如 zhudong / peiban / chongping）以及常见小白同义词</span>
+      <div class="gs-chips">${suggestions.map((word) => `<button class="gs-chip" type="button" data-gs-suggest="${esc(word)}">${esc(word)}</button>`).join("")}</div>
+    </div>`;
+    listEl.querySelectorAll("[data-gs-suggest]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const input = searchModalRoot.querySelector("#global-search-input");
+        state.globalSearchQuery = btn.dataset.gsSuggest || "";
+        state.globalSearchCategory = "all";
+        state.globalSearchActiveIndex = 0;
+        if (input) {
+          input.value = state.globalSearchQuery;
+          input.focus();
+        }
+        updateGlobalSearchResults();
+      });
+    });
+    return;
+  }
+
+  let runningIndex = 0;
+  listEl.innerHTML = sections.map((sec) => {
+    const rowsHtml = sec.items.map((item) => renderGlobalSearchRow(item, runningIndex++, query)).join("");
+    return `<div class="gs-section-title">${esc(sec.label)}</div>${rowsHtml}`;
+  }).join("");
+
+  listEl.querySelectorAll("[data-gs-index]").forEach((row) => {
+    row.addEventListener("mouseenter", () => {
+      const idx = num(row.dataset.gsIndex, 0);
+      if (idx === state.globalSearchActiveIndex) return;
+      state.globalSearchActiveIndex = idx;
+      syncGlobalSearchActiveRow(false);
+    });
+    row.addEventListener("click", () => {
+      const idx = num(row.dataset.gsIndex, 0);
+      const picked = state.globalSearchResults[idx];
+      if (picked) jumpToSearchItem(picked);
+    });
+  });
+}
+
+function syncGlobalSearchActiveRow(scrollIntoView = true) {
+  const listEl = searchModalRoot?.querySelector("#global-search-results");
+  if (!listEl) return;
+  listEl.querySelectorAll("[data-gs-index]").forEach((row) => {
+    const active = num(row.dataset.gsIndex, -1) === state.globalSearchActiveIndex;
+    row.classList.toggle("is-active", active);
+    row.setAttribute("aria-selected", String(active));
+    if (active && scrollIntoView) {
+      row.scrollIntoView({ block: "nearest" });
+    }
+  });
+}
+
+function expandAncestorDetails(el) {
+  let parent = el;
+  while (parent && parent !== document.body) {
+    if (parent.tagName === "DETAILS") parent.open = true;
+    parent = parent.parentElement;
+  }
+}
+
+function spotlightElement(el) {
+  if (!el) return;
+  // 自动展开目标所在的所有折叠组（含大类折叠与「高级设置」折叠）
+  expandAncestorDetails(el.parentElement);
+  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+  el.classList.remove("is-search-spotlight");
+  void el.offsetWidth;
+  el.classList.add("is-search-spotlight");
+  window.setTimeout(() => el.classList.remove("is-search-spotlight"), 1900);
+  const control = el.matches("input, select, textarea, button") ? el : el.querySelector("input, select, textarea, button");
+  if (control instanceof HTMLElement) {
+    try { control.focus({ preventScroll: true }); } catch {}
+  }
+}
+
+function findFieldElement(root, key) {
+  if (!root || !key) return null;
+  const escaped = CSS.escape(key);
+  return root.querySelector(`[data-field-key="${escaped}"]`)
+    || root.querySelector(`[data-config-key="${escaped}"]`)?.closest(".config-field, .behavior-row, .capability-card, .settings-inline-toggle")
+    || null;
+}
+
+async function revealConfigTarget(target) {
+  if (target.page === "basics" && state.settingsSearch) state.settingsSearch = "";
+  if (target.page === "allconfig" && state.allConfigSearch) state.allConfigSearch = "";
+
+  if (state.currentPage !== target.page) {
+    await navigate(target.page);
+  } else {
+    renderCurrentPage();
+  }
+
+  let searchRoot = content;
+  if (target.drawer) {
+    openAutonomyDrawer(target.drawer);
+    searchRoot = modalRoot;
+  }
+
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+  const key = target.key;
+  let el = findFieldElement(searchRoot, key);
+
+  // 未找到字段时回退到全部配置页
+  if (!el && key && target.page !== "allconfig") {
+    state.allConfigSearch = "";
+    await navigate("allconfig");
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    searchRoot = content;
+    el = findFieldElement(searchRoot, key);
+  }
+
+  // 若目标字段因条件未满足而 hidden（display:none），定位并高亮其前置开关并给出中文提示
+  if (key && (!fieldConditionMet(key) || el?.hidden)) {
+    if (el) expandAncestorDetails(el.parentElement);
+    const unmetDep = Object.entries(fieldConditions(key)).find(([dep, expected]) => !conditionHolds(dep, expected));
+    let depEl = unmetDep ? findFieldElement(searchRoot, unmetDep[0]) : null;
+    if (depEl?.hidden) depEl = null;
+    const fallbackEl = depEl
+      || el?.closest(".field-stack.is-all-hidden")
+      || (target.group ? content.querySelector(`[data-settings-group="${CSS.escape(target.group)}"]`) : null);
+    if (fallbackEl) {
+      if (fallbackEl.tagName === "DETAILS") fallbackEl.open = true;
+      spotlightElement(fallbackEl);
+    }
+    const reasonText = hiddenReason([key]);
+    if (reasonText) toast("需先满足前置开关", reasonText);
+    return;
+  }
+
+  if (!el && target.group) {
+    el = content.querySelector(`[data-settings-group="${CSS.escape(target.group)}"]`);
+    if (el && el.tagName === "DETAILS") el.open = true;
+  }
+  if (el) spotlightElement(el);
+}
+
+async function jumpToSearchItem(item) {
+  if (!item?.target) return;
+  recordRecentSearchId(item.id);
+  closeGlobalSearch({ restoreFocus: false });
+
+  const target = item.target;
+  if (state.mode === "extension" && target.type !== "extension") {
+    leaveExtension();
+  }
+
+  if (target.type === "extension") {
+    await enterExtension(target.extensionId);
+    if (target.page && target.page !== state.extensionPage) {
+      await navigateExtension(target.page);
+    }
+    return;
+  }
+
+  if (target.type === "page") {
+    await navigate(target.page);
+    return;
+  }
+
+  if (target.type === "drawer") {
+    if (state.currentPage !== "autonomy") await navigate("autonomy");
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    openAutonomyDrawer(target.drawer);
+    return;
+  }
+
+  if (target.type === "config") {
+    await revealConfigTarget(target);
+    return;
+  }
+
+  if (target.type === "action") {
+    if (target.navigatePage && state.currentPage !== target.navigatePage) {
+      await navigate(target.navigatePage);
+    }
+    await handleAction(target.action);
+  }
+}
+
+function closeGlobalSearch({ restoreFocus = true } = {}) {
+  if (!state.globalSearchOpen) return;
+  state.globalSearchOpen = false;
+  const backdrop = searchModalRoot?.querySelector(".gs-backdrop");
+  const prev = state.globalSearchReturnFocus;
+  state.globalSearchReturnFocus = null;
+  if (backdrop) {
+    backdrop.classList.remove("is-visible");
+    backdrop.classList.add("is-closing");
+    window.setTimeout(() => {
+      if (!state.globalSearchOpen && searchModalRoot) searchModalRoot.innerHTML = "";
+    }, 160);
+  } else if (searchModalRoot) {
+    searchModalRoot.innerHTML = "";
+  }
+  if (restoreFocus && prev instanceof HTMLElement && prev.isConnected) {
+    try { prev.focus({ preventScroll: true }); } catch {}
+  }
+}
+
+function openGlobalSearch(initialQuery = "") {
+  if (!searchModalRoot || state.standalone) return;
+  if (state.globalSearchOpen) {
+    const existingInput = searchModalRoot.querySelector("#global-search-input");
+    existingInput?.focus();
+    existingInput?.select();
+    return;
+  }
+  state.globalSearchReturnFocus = document.activeElement;
+  state.globalSearchOpen = true;
+  state.globalSearchQuery = String(initialQuery || "");
+  state.globalSearchCategory = "all";
+  state.globalSearchActiveIndex = 0;
+  rebuildGlobalSearchIndex();
+
+  const cats = visibleSearchCategories();
+  searchModalRoot.innerHTML = `<div id="global-search-modal" class="modal-backdrop gs-backdrop" data-gs-backdrop>
+    <section class="gs-dialog" role="dialog" aria-modal="true" aria-label="BiliBot 全局搜索">
+      <div class="gs-head">
+        <span class="gs-head-icon">${icon("search")}</span>
+        <input id="global-search-input" class="gs-input" type="search" value="${esc(state.globalSearchQuery)}" placeholder="搜索页面、配置项、快捷操作，支持拼音（zhudong / peiban）与小白同义词…" autocomplete="off" spellcheck="false" aria-label="全局搜索输入框" />
+        <button id="global-search-clear" class="gs-clear" type="button" aria-label="清空搜索" ${state.globalSearchQuery ? "" : "hidden"}>清空</button>
+        <button class="gs-esc-btn" data-gs-close type="button" aria-label="关闭搜索">Esc</button>
+      </div>
+      <div class="gs-tabs" role="tablist" aria-label="搜索分类筛选">
+        ${cats.map((cat) => `<button class="gs-tab ${cat.id === state.globalSearchCategory ? "is-active" : ""}" type="button" role="tab" aria-selected="${cat.id === state.globalSearchCategory}" data-gs-cat="${esc(cat.id)}"><span>${esc(cat.label)}</span><em>0</em></button>`).join("")}
+      </div>
+      <div id="global-search-results" class="gs-list" role="listbox" aria-label="搜索结果"></div>
+      <footer class="gs-foot">
+        <span id="global-search-count" class="gs-count"></span>
+        <span class="gs-hints"><kbd>↑</kbd><kbd>↓</kbd> 选择 · <kbd>Enter</kbd> 跳转 · <kbd>Tab</kbd> 切分类 · <kbd>Esc</kbd> 关闭</span>
+      </footer>
+    </section>
+  </div>`;
+
+  const backdrop = searchModalRoot.querySelector(".gs-backdrop");
+  const input = searchModalRoot.querySelector("#global-search-input");
+  const clearBtn = searchModalRoot.querySelector("#global-search-clear");
+  let composing = false;
+
+  searchModalRoot.querySelectorAll("[data-gs-close]").forEach((btn) => btn.addEventListener("click", () => closeGlobalSearch()));
+  backdrop?.addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) closeGlobalSearch();
+  });
+  searchModalRoot.querySelectorAll("[data-gs-cat]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.globalSearchCategory = btn.dataset.gsCat || "all";
+      state.globalSearchActiveIndex = 0;
+      updateGlobalSearchResults();
+      input?.focus();
+    });
+  });
+  clearBtn?.addEventListener("click", () => {
+    state.globalSearchQuery = "";
+    state.globalSearchActiveIndex = 0;
+    if (input) {
+      input.value = "";
+      input.focus();
+    }
+    updateGlobalSearchResults();
+  });
+
+  if (input) {
+    input.addEventListener("compositionstart", () => { composing = true; });
+    input.addEventListener("compositionend", () => {
+      composing = false;
+      state.globalSearchQuery = input.value;
+      state.globalSearchActiveIndex = 0;
+      updateGlobalSearchResults();
+    });
+    input.addEventListener("input", (event) => {
+      if (composing || event.isComposing) return;
+      state.globalSearchQuery = input.value;
+      state.globalSearchActiveIndex = 0;
+      updateGlobalSearchResults();
+    });
+    input.addEventListener("keydown", (event) => {
+      if (composing || event.isComposing) return;
+      const total = state.globalSearchResults.length;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeGlobalSearch();
+        return;
+      }
+      if (event.key === "ArrowDown" || (event.ctrlKey && event.key.toLowerCase() === "n")) {
+        event.preventDefault();
+        if (!total) return;
+        state.globalSearchActiveIndex = (state.globalSearchActiveIndex + 1 + total) % total;
+        syncGlobalSearchActiveRow(true);
+        return;
+      }
+      if (event.key === "ArrowUp" || (event.ctrlKey && event.key.toLowerCase() === "p")) {
+        event.preventDefault();
+        if (!total) return;
+        state.globalSearchActiveIndex = (state.globalSearchActiveIndex - 1 + total) % total;
+        syncGlobalSearchActiveRow(true);
+        return;
+      }
+      if (event.key === "Tab") {
+        event.preventDefault();
+        const available = visibleSearchCategories();
+        const idx = available.findIndex((c) => c.id === state.globalSearchCategory);
+        const nextIdx = (idx + (event.shiftKey ? -1 : 1) + available.length) % available.length;
+        state.globalSearchCategory = available[nextIdx].id;
+        state.globalSearchActiveIndex = 0;
+        updateGlobalSearchResults();
+        return;
+      }
+      if (event.key === "Enter") {
+        event.preventDefault();
+        const picked = state.globalSearchResults[state.globalSearchActiveIndex];
+        if (picked) jumpToSearchItem(picked);
+      }
+    });
+  }
+
+  updateGlobalSearchResults();
+  requestAnimationFrame(() => {
+    backdrop?.classList.add("is-visible");
+    input?.focus();
+  });
+}
+
 function init() {
   const mobileMenu = document.querySelector("#mobile-menu");
   if (mobileMenu) mobileMenu.innerHTML = icon("menu");
   mobileMenu?.addEventListener("click", openMobileNav);
+  const mobileSearch = document.querySelector("#mobile-search");
+  if (mobileSearch) mobileSearch.innerHTML = icon("search");
+  mobileSearch?.addEventListener("click", () => { closeMobileNav(); openGlobalSearch(); });
   document.querySelector("#sidebar-scrim")?.addEventListener("click", closeMobileNav);
+  document.addEventListener("keydown", (event) => {
+    if (state.standalone) return;
+    if (event.key === "Escape" && state.globalSearchOpen && !event.isComposing) {
+      event.preventDefault();
+      closeGlobalSearch();
+      return;
+    }
+    const keyLower = String(event.key || "").toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && keyLower === "k") {
+      event.preventDefault();
+      if (state.globalSearchOpen) closeGlobalSearch();
+      else openGlobalSearch();
+      return;
+    }
+    if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !state.globalSearchOpen) {
+      const target = event.target;
+      const editable = target instanceof HTMLElement && (
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable
+      );
+      if (!editable && !modalRoot.innerHTML.trim()) {
+        event.preventDefault();
+        openGlobalSearch();
+      }
+    }
+  });
   window.addEventListener("pointermove", (event) => {
     if (state.mode !== "extension" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     app.style.setProperty("--creator-pointer-x", `${event.clientX}px`);

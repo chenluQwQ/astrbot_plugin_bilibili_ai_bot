@@ -488,9 +488,12 @@ button:focus-visible, summary:focus-visible, input:focus-visible, textarea:focus
 
 @media (max-width: 860px) {
   :root { --sidebar: 236px; }
-  .mobile-header { position: sticky; z-index: 45; top: 0; min-height: 66px; padding: max(10px, env(safe-area-inset-top)) 16px 10px; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; border-bottom: 1px solid rgba(55,68,96,.08); background: rgba(253,247,249,.82); }
+  .mobile-header { position: sticky; z-index: 45; top: 0; min-height: 66px; padding: max(10px, env(safe-area-inset-top)) 16px 10px; display: grid; grid-template-columns: 44px 1fr auto; align-items: center; border-bottom: 1px solid rgba(55,68,96,.08); background: rgba(253,247,249,.82); }
   .mobile-brand { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--text-strong); font-size: 13px; font-weight: 650; }
   .mobile-brand img { width: 27px; height: 27px; object-fit: contain; }
+  .mobile-header-tools { display: inline-flex; align-items: center; gap: 6px; }
+  .mobile-search-btn { color: var(--accent-strong); }
+  .mobile-search-btn:hover { background: var(--accent-soft); }
   .mobile-header > .status-dot { justify-self: center; }
   .sidebar { inset: 10px auto 10px 10px; transform: translateX(calc(-100% - 22px)); transition: transform .32s var(--ease); }
   .sidebar.is-open { transform: none; }
@@ -1570,3 +1573,315 @@ button:disabled { cursor: wait; opacity: .58; transform: none !important; }
 .advanced-fields[open] > summary::before { transform: rotate(90deg); }
 .advanced-fields > summary:hover { color: var(--accent-strong); }
 .advanced-fields > .field-stack > .config-field:first-child { border-top: 0; }
+
+/* ---- 侧边栏全局搜索触发胶囊与樱花粉 Ctrl+K 命令面板 ---- */
+.sidebar-search {
+  margin: -6px 4px 14px;
+  min-height: 36px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #fffafd 0%, #fdf2f6 100%);
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: left;
+  transition: border-color .16s var(--ease), background .16s var(--ease), color .16s var(--ease), box-shadow .16s var(--ease);
+}
+.sidebar-search:hover {
+  border-color: #ebb9cb;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  box-shadow: 0 2px 10px rgba(224, 99, 138, .12);
+}
+.sidebar-search-icon { width: 14px; height: 14px; flex: none; color: var(--accent); }
+.sidebar-search > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-search kbd {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid #f0cfd9;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--accent-strong);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.gs-backdrop {
+  z-index: 120;
+  padding: min(9vh, 72px) 18px 24px;
+  align-items: start;
+  justify-items: center;
+  background: rgba(42, 24, 34, .36);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity .16s var(--ease);
+}
+.gs-backdrop.is-visible { opacity: 1; }
+.gs-backdrop.is-closing { opacity: 0; }
+
+.gs-dialog {
+  width: min(680px, 100%);
+  max-height: min(76vh, 620px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #f0d2dc;
+  border-radius: 18px;
+  background: #fffdfd;
+  box-shadow: 0 24px 64px rgba(120, 42, 74, .22), 0 0 0 1px rgba(224, 99, 138, .08);
+  transform: translateY(-8px) scale(.985);
+  transition: transform .18s var(--ease);
+}
+.gs-backdrop.is-visible .gs-dialog { transform: none; }
+.gs-backdrop.is-closing .gs-dialog { transform: translateY(-6px) scale(.985); }
+
+.gs-head {
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, #fff8fb 0%, #fffdfd 100%);
+}
+.gs-head-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.gs-head-icon .gicon { width: 17px; height: 17px; }
+.gs-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text-strong);
+  font-size: 15px;
+}
+.gs-input:focus-visible { outline: none; }
+.gs-input::placeholder { color: var(--subtle); font-size: 13.5px; }
+.gs-clear, .gs-esc-btn {
+  flex: none;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.gs-clear:hover, .gs-esc-btn:hover { border-color: #e7b9c9; color: var(--accent-strong); background: var(--accent-soft); }
+
+.gs-tabs {
+  padding: 8px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  background: #fdf9fb;
+}
+.gs-tab {
+  min-height: 28px;
+  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background .14s, color .14s, border-color .14s;
+}
+.gs-tab:hover { background: var(--surface-muted); color: var(--text); }
+.gs-tab.is-active {
+  border-color: #f0cad8;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+.gs-tab em {
+  font-style: normal;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(224, 99, 138, .1);
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.gs-tab:not(.is-active) em { background: rgba(110, 98, 104, .09); color: var(--muted); }
+
+.gs-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 10px 12px;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+}
+.gs-section-title {
+  padding: 8px 10px 4px;
+  color: var(--subtle);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: .02em;
+}
+.gs-row {
+  width: 100%;
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  text-align: left;
+  transition: background .12s, border-color .12s;
+}
+.gs-row:hover { background: #fdf5f8; }
+.gs-row.is-active {
+  border-color: #f0cad8;
+  background: var(--accent-soft);
+}
+.gs-row-icon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--surface-muted);
+  color: var(--muted);
+  transition: background .12s, color .12s;
+}
+.gs-row.is-active .gs-row-icon { background: #fff; color: var(--accent); box-shadow: inset 0 0 0 1px #f3d2de; }
+.gs-row-icon .gicon { width: 15px; height: 15px; }
+.gs-row-body { min-width: 0; display: grid; gap: 2px; }
+.gs-row-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.gs-row-title { color: var(--text-strong); font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.gs-key {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #f5eef1;
+  color: var(--muted);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+}
+.gs-row-crumb { color: var(--accent-strong); font-size: 11.5px; opacity: .88; }
+.gs-row-desc { color: var(--muted); font-size: 12px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-row-end { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.gs-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.gs-badge.is-on { background: var(--ok-soft); color: var(--green); }
+.gs-badge.is-off { background: #f3eff1; color: var(--subtle); }
+.gs-badge.is-dirty { background: #fde6ef; color: var(--accent-strong); }
+.gs-badge.is-warn { background: var(--warn-soft); color: var(--orange); }
+.gs-enter {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity .12s;
+}
+.gs-row.is-active .gs-enter { opacity: 1; }
+
+.gs-mark {
+  padding: 0 2px;
+  border-radius: 4px;
+  background: #fce0ea;
+  color: #9e2f56;
+  font-weight: 650;
+}
+
+.gs-empty {
+  padding: 36px 20px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--muted);
+}
+.gs-empty .gicon { width: 26px; height: 26px; color: var(--accent); opacity: .75; }
+.gs-empty strong { color: var(--text-strong); font-size: 14.5px; }
+.gs-empty span { max-width: 440px; font-size: 12.5px; }
+.gs-chips { margin-top: 6px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.gs-chip {
+  min-height: 28px;
+  padding: 0 11px;
+  border: 1px solid #f0cad8;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 12px;
+  font-weight: 550;
+}
+.gs-chip:hover { border-color: var(--accent); background: #fce4ed; }
+
+.gs-foot {
+  padding: 9px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  background: #fdf9fb;
+  color: var(--subtle);
+  font-size: 11.5px;
+}
+.gs-hints { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.gs-hints kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: #fff;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11px;
+}
+
+/* 跳转定位后的樱花粉高亮脉冲 */
+@keyframes biliSearchSpotlight {
+  0% { box-shadow: 0 0 0 0 rgba(224, 99, 138, .48); background-color: rgba(253, 240, 244, .95); }
+  35% { box-shadow: 0 0 0 6px rgba(224, 99, 138, .22); background-color: rgba(253, 240, 244, .88); }
+  100% { box-shadow: 0 0 0 0 rgba(224, 99, 138, 0); background-color: transparent; }
+}
+.is-search-spotlight {
+  border-radius: 12px;
+  outline: 2px solid rgba(224, 99, 138, .55);
+  outline-offset: 2px;
+  animation: biliSearchSpotlight 1.8s var(--ease) both;
+}
+
+@media (max-width: 640px) {
+  .gs-backdrop { padding: 14px 10px; }
+  .gs-dialog { max-height: 86vh; border-radius: 14px; }
+  .gs-row { grid-template-columns: 28px minmax(0, 1fr); }
+  .gs-row-end { grid-column: 2; justify-self: start; }
+  .gs-hints { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gs-backdrop, .gs-dialog { transition: none !important; }
+  .is-search-spotlight { animation: none !important; background-color: rgba(253, 240, 244, .75); }
+}

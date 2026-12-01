@@ -23,7 +23,10 @@
         <img src="./assets/logo.png" alt="" />
         <span>BiliBot</span>
       </div>
-      <span id="mobile-status" class="status-dot" aria-label="连接状态"></span>
+      <div class="mobile-header-tools">
+        <button id="mobile-search" class="icon-button mobile-search-btn" type="button" aria-label="全局搜索"></button>
+        <span id="mobile-status" class="status-dot" aria-label="连接状态"></span>
+      </div>
     </header>
 
     <aside id="sidebar" class="sidebar" aria-label="BiliBot 主导航"></aside>
@@ -45,6 +48,7 @@
     <div id="save-dock" class="save-dock" aria-live="polite"></div>
     <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
     <div id="modal-root"></div>
+    <div id="search-modal-root"></div>
   </div>
 
   <script type="module" src="./app.js"></script>
