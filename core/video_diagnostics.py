@@ -37,10 +37,28 @@ def exception_status_code(exc):
     return None
 
 
+def _exception_message(exc, _depth=0):
+    if exc is None or _depth > 3:
+        return ""
+    text = str(exc or "").strip()
+    if text:
+        return text
+    for attr in ("__cause__", "__context__"):
+        nested = getattr(exc, attr, None)
+        if nested is None or nested is exc:
+            continue
+        inner = _exception_message(nested, _depth + 1)
+        if inner:
+            return f"{type(nested).__name__}: {inner}"
+        return type(nested).__name__
+    return ""
+
+
 def exception_detail(exc, config):
     status = exception_status_code(exc)
     prefix = type(exc).__name__ + (f" HTTP {status}" if isinstance(status, int) else "")
-    return safe_detail(f"{prefix}: {exc}", config)
+    message = _exception_message(exc)
+    return safe_detail(f"{prefix}: {message}" if message else prefix, config)
 
 
 def media_failure(info, stage, reason, config):

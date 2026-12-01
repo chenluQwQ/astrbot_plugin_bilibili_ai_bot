@@ -129,9 +129,16 @@ class VideoEvaluate(HostView):
 
     async def _evaluate_video_inner(self, video_info, video_description):
         video_info.pop("_evaluation_diagnostic", None)
-        if video_info.get("analysis_basis") in {"metadata", "seen_only"}:
-            reason = "只有标题/简介，未取得可靠字幕或画面" if video_info.get("analysis_basis") == "metadata" else "仅剩旧观看痕迹，未重新观看，不生成新评分"
-            evaluation_failure(video_info, "content", reason, self.config)
+        basis = video_info.get("analysis_basis")
+        if basis in {"metadata", "seen_only", "summary_failed"}:
+            reasons = {
+                "metadata": "只有标题/简介，未取得可靠字幕或画面",
+                "seen_only": "仅剩旧观看痕迹，未重新观看，不生成新评分",
+                "summary_failed": "已取得字幕但总结模型调用失败，未生成有效视频内容",
+            }
+            reason = reasons[basis]
+            stage = "model_request" if basis == "summary_failed" else "content"
+            evaluation_failure(video_info, stage, reason, self.config)
             logger.info(f"[BiliBot] 暂不评分: {reason}")
             return None
         sp = await self.models._get_system_prompt()

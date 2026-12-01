@@ -18,7 +18,9 @@ from ..network import (
     cached_client, client_fingerprint, configured_proxy, openai_proxy_kwargs,
     plugin_http_session, redact_proxy_error,
 )
+from ..settings import Settings
 from ..video_diagnostics import exception_detail, exception_status_code, safe_detail, set_call_diagnostic
+from .llm import CircuitBreaker, _MAX_FALLBACK_PROVIDERS, _is_transient_provider_error
 from .text import normalize_openai_base_url
 
 
@@ -39,6 +41,8 @@ _UNSUPPORTED_HINTS = (
 _ASTRBOT_PART_REJECTIONS = (
     "invalid image file",
     "data uri mime=",
+    "video/mp4",
+    "not a valid image",
     "'audio_url'",
 )
 # 只有「内容/消息结构被拒」才算能力问题，否则普通参数报错会把整个阶段误拉黑。
@@ -112,11 +116,37 @@ def _has_media(content_parts):
     )
 
 
-def classify_vision_rejection(exc):
+def _part_is_video(part):
+    if not isinstance(part, dict):
+        return False
+    ptype = str(part.get("type") or "").lower()
+    if ptype in ("video_url", "file"):
+        return True
+    if ptype == "image_url":
+        url = str((part.get("image_url") or {}).get("url") or "").lower()
+        return url.startswith("data:video/")
+    return False
+
+
+def _video_part_shape(content_parts):
+    """提取视频直读报文形状签名；不含视频 part 时返回 None。"""
+    if not isinstance(content_parts, list):
+        return None
+    video_parts = [
+        (str(part.get("type") or "").lower(), "fps" in part)
+        for part in content_parts
+        if _part_is_video(part)
+    ]
+    return tuple(video_parts) if video_parts else None
+
+
+def classify_vision_rejection(exc, _depth=0):
     """把视觉调用的失败归成 unsupported / unavailable / too_large / other。
 
     只做字符串与状态码判断，不发探针请求；目的是让调用方决定「跳过阶段」还是「换个格式再试」。
     """
+    if exc is None or _depth > 3:
+        return "other"
     status = exception_status_code(exc)
     text = str(exc or "").lower()
     if isinstance(status, int):
@@ -143,6 +173,12 @@ def classify_vision_rejection(exc):
         return "unsupported"
     if any(hint in text for hint in _UNSUPPORTED_HINTS):
         return "unsupported"
+    for attr in ("__cause__", "__context__"):
+        nested = getattr(exc, attr, None)
+        if nested is not None and nested is not exc:
+            nested_kind = classify_vision_rejection(nested, _depth + 1)
+            if nested_kind != "other":
+                return nested_kind
     return "other"
 
 
@@ -157,6 +193,105 @@ class Vision:
 
     def __init__(self, host):
         self._host = host
+        self.circuit = CircuitBreaker(self._circuit_settings)
+        self._rejected_video_shapes = set()
+
+    def _circuit_settings(self):
+        settings = getattr(self._host, "settings", None)
+        if settings is not None and callable(getattr(settings, "get", None)):
+            return settings
+        return Settings(getattr(self._host, "config", None) or {})
+
+    def circuit_open_remaining(self) -> float:
+        """视觉调用熔断冷却剩余秒数；未熔断返回 0.0。"""
+        threshold, _ = self.circuit._limits()
+        if threshold <= 0:
+            return 0.0
+        return self.circuit.remaining_seconds()
+
+    def _resolve_vision_fallbacks(self, primary_id, *, video_shape=None):
+        """读取可用于视觉回退的 AstrBot 备用模型（过滤不支持图片的纯文本模型）。"""
+        context = getattr(self._host, "context", None)
+        if context is None:
+            return []
+        get_config = getattr(context, "get_config", None)
+        if not callable(get_config):
+            return []
+        try:
+            cfg = get_config()
+        except Exception:
+            return []
+        if not cfg or not callable(getattr(cfg, "get", None)):
+            return []
+
+        raw_ids = None
+        agent_runner = cfg.get("agent_runner")
+        if callable(getattr(agent_runner, "get", None)):
+            runner_cfg = agent_runner.get("config")
+            if callable(getattr(runner_cfg, "get", None)):
+                model_cfg = runner_cfg.get("model")
+                if callable(getattr(model_cfg, "get", None)):
+                    raw_ids = model_cfg.get("fallback_provider_ids")
+        if not raw_ids:
+            provider_settings = cfg.get("provider_settings")
+            if callable(getattr(provider_settings, "get", None)):
+                raw_ids = provider_settings.get("fallback_chat_models")
+        if not isinstance(raw_ids, (list, tuple)):
+            return []
+
+        # 从公开配置读取各 provider 的模态声明，避免把图片发给不支持视觉的模型。
+        modalities_by_id = {}
+        raw_providers = cfg.get("provider")
+        if isinstance(raw_providers, list):
+            for entry in raw_providers:
+                if not isinstance(entry, dict):
+                    continue
+                pid = str(entry.get("id") or "").strip()
+                mods = entry.get("modalities")
+                if pid and isinstance(mods, (list, tuple, set)):
+                    modalities_by_id[pid] = {str(m).strip().lower() for m in mods}
+
+        known_ids = None
+        providers_getter = getattr(context, "get_all_providers", None)
+        if callable(providers_getter):
+            try:
+                providers = providers_getter() or []
+                collected = set()
+                for prov in providers:
+                    meta = prov.meta() if callable(getattr(prov, "meta", None)) else None
+                    pid = getattr(meta, "id", None) if meta is not None else None
+                    if pid:
+                        pid = str(pid)
+                        collected.add(pid)
+                        if pid not in modalities_by_id:
+                            pcfg = getattr(prov, "provider_config", None)
+                            if isinstance(pcfg, dict) and isinstance(pcfg.get("modalities"), (list, tuple, set)):
+                                modalities_by_id[pid] = {str(m).strip().lower() for m in pcfg["modalities"]}
+                if collected:
+                    known_ids = collected
+            except Exception:
+                pass
+
+        seen = {str(primary_id or "").strip()}
+        fallbacks = []
+        for item in raw_ids:
+            if not isinstance(item, str):
+                continue
+            fid = item.strip()
+            if not fid or fid in seen:
+                continue
+            if known_ids is not None and fid not in known_ids:
+                continue
+            mods = modalities_by_id.get(fid)
+            if mods is not None and "image" not in mods and "video" not in mods:
+                continue
+            if video_shape and (fid, video_shape) in self._rejected_video_shapes:
+                continue
+            seen.add(fid)
+            fallbacks.append(fid)
+            if len(fallbacks) >= _MAX_FALLBACK_PROVIDERS:
+                break
+        return fallbacks
 
     @property
     def config(self):
@@ -260,6 +395,11 @@ class Vision:
     async def _vision_call(self, client, model, content_parts, max_tokens=250, system_prompt=""):
         """通用视觉模型调用。``system_prompt``：看完直接写评论时带上人设。"""
         set_call_diagnostic(reason="视觉模型返回空内容", model=safe_detail(model, self.config, 100))
+        mode = await self.circuit.enter()
+        if mode is None:
+            reason = self.circuit.skip_reason or "视觉模型正在熔断冷却"
+            set_call_diagnostic(reason=reason, model=safe_detail(model, self.config, 100), stage="circuit")
+            return None
         try:
             messages = [{"role": "system", "content": system_prompt}] if system_prompt else []
             messages.append({"role": "user", "content": content_parts})
@@ -270,12 +410,23 @@ class Vision:
             )
             # 推理模型和一些中转会给 content=None，当成空回复而不是调用出错。
             text = (resp.choices[0].message.content or "").strip() if resp.choices else ""
+            if text:
+                await self.circuit.success(mode)
+            else:
+                await self.circuit.abandon(mode)
             return text or None
+        except asyncio.CancelledError:
+            await self.circuit.abandon(mode)
+            raise
         except Exception as e:
             reject = classify_vision_rejection(e)
             reason = exception_detail(e, self.config)
             set_call_diagnostic(reason=reason, model=safe_detail(model, self.config, 100), rejection=reject)
             logger.error(f"[BiliBot] 视觉模型调用失败: {reason}")
+            if reject == "other" and _is_transient_provider_error(e):
+                await self.circuit.failure(mode, reason)
+            else:
+                await self.circuit.abandon(mode)
             return None
 
     async def _fetch_image_base64(self, url):
@@ -330,33 +481,71 @@ class Vision:
         set_call_diagnostic(reason="视觉提供商未配置" if not provider_id else "视觉模型返回空内容", provider=safe_detail(provider_id, self.config, 100))
         if not provider_id:
             return None
-        watch = None
-        token = None
-        if _has_media(content_parts):
-            _watch_media_drops()
-            watch = {}
-            token = _media_drop_watch.set(watch)
-        try:
-            kwargs = {"chat_provider_id": provider_id, "prompt": content_parts, "max_tokens": max_tokens}
-            if system_prompt:
-                kwargs["system_prompt"] = system_prompt
-            resp = await self.context.llm_generate(**kwargs)
-            if watch and watch.get("dropped"):
-                why = watch.get("why") or "附件被拒"
-                reason = f"AstrBot 把图片/视频删了、只用文字重试（{why}），模型没看到画面，这次的回答不用"
-                # 被审核拦是这一段内容的事，换一段可能就过；其余是这个模型或报文形状收不了。
-                reject = "other" if "moderat" in why else "unsupported"
-                set_call_diagnostic(reason=reason, provider=safe_detail(provider_id, self.config, 100), rejection=reject)
-                logger.warning(f"[BiliBot] {reason}")
+        video_shape = _video_part_shape(content_parts)
+        if video_shape and (provider_id, video_shape) in self._rejected_video_shapes:
+            reason = "该视觉提供商此前已拒收此视频直读报文，已跳过直读"
+            set_call_diagnostic(reason=reason, provider=safe_detail(provider_id, self.config, 100), rejection="unsupported")
+            return None
+        mode = await self.circuit.enter()
+        if mode is None:
+            reason = self.circuit.skip_reason or "视觉模型正在熔断冷却"
+            set_call_diagnostic(reason=reason, provider=safe_detail(provider_id, self.config, 100), stage="circuit")
+            return None
+
+        candidates = [provider_id, *self._resolve_vision_fallbacks(provider_id, video_shape=video_shape)]
+        for idx, candidate_pid in enumerate(candidates):
+            watch = None
+            token = None
+            if _has_media(content_parts):
+                _watch_media_drops()
+                watch = {}
+                token = _media_drop_watch.set(watch)
+            try:
+                kwargs = {"chat_provider_id": candidate_pid, "prompt": content_parts, "max_tokens": max_tokens}
+                if system_prompt:
+                    kwargs["system_prompt"] = system_prompt
+                resp = await self.context.llm_generate(**kwargs)
+                if watch and watch.get("dropped"):
+                    why = watch.get("why") or "附件被拒"
+                    reason = f"AstrBot 把图片/视频删了、只用文字重试（{why}），模型没看到画面，这次的回答不用"
+                    # 被审核拦是这一段内容的事，换一段可能就过；其余是这个模型或报文形状收不了。
+                    reject = "other" if "moderat" in why else "unsupported"
+                    if reject == "unsupported" and video_shape:
+                        self._rejected_video_shapes.add((candidate_pid, video_shape))
+                    set_call_diagnostic(reason=reason, provider=safe_detail(candidate_pid, self.config, 100), rejection=reject)
+                    logger.warning(f"[BiliBot] {reason}")
+                    await self.circuit.abandon(mode)
+                    return None
+                if resp and resp.completion_text:
+                    await self.circuit.success(mode)
+                    return resp.completion_text.strip()
+                await self.circuit.abandon(mode)
                 return None
-            if resp and resp.completion_text:
-                return resp.completion_text.strip()
-        except Exception as e:
-            reject = classify_vision_rejection(e)
-            reason = exception_detail(e, self.config)
-            set_call_diagnostic(reason=reason, provider=safe_detail(provider_id, self.config, 100), rejection=reject)
-            logger.warning(f"[BiliBot] AstrBot 多模态 provider 调用失败：{reason}")
-        finally:
-            if token is not None:
-                _media_drop_watch.reset(token)
+            except asyncio.CancelledError:
+                await self.circuit.abandon(mode)
+                raise
+            except Exception as e:
+                reject = classify_vision_rejection(e)
+                reason = exception_detail(e, self.config)
+                if reject == "unsupported" and video_shape:
+                    self._rejected_video_shapes.add((candidate_pid, video_shape))
+                has_next = idx + 1 < len(candidates)
+                if reject == "other" and has_next and _is_transient_provider_error(e):
+                    next_pid = candidates[idx + 1]
+                    logger.warning(
+                        f"[BiliBot] 视觉模型 {safe_detail(candidate_pid, self.config, 100)} 暂时异常（{reason}），"
+                        f"切换备用视觉模型 {safe_detail(next_pid, self.config, 100)} 重试"
+                    )
+                    continue
+                set_call_diagnostic(reason=reason, provider=safe_detail(candidate_pid, self.config, 100), rejection=reject)
+                logger.warning(f"[BiliBot] AstrBot 多模态 provider 调用失败：{reason}")
+                if reject == "other" and _is_transient_provider_error(e):
+                    await self.circuit.failure(mode, reason)
+                else:
+                    await self.circuit.abandon(mode)
+                return None
+            finally:
+                if token is not None:
+                    _media_drop_watch.reset(token)
+        await self.circuit.abandon(mode)
         return None

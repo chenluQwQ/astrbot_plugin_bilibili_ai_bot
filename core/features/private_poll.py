@@ -12,10 +12,24 @@ from astrbot.api import logger
 from ..config import PRIVATE_MESSAGE_MIN_INTERVAL
 from ..infra.bili.request_log import recent_request_counts
 from ..infra.host_view import HostView
+from ..video_diagnostics import exception_detail
 
 # 被频控后轮询间隔下限按这几档往上抬；连续 6 小时没再被限就放回一档。
 PRIVATE_MESSAGE_FLOOR_STEPS = (60, 120, 180, 300, 600, 900, 1200, 1800)
 PRIVATE_MESSAGE_FLOOR_RELAX_SECONDS = 6 * 3600
+
+
+def _is_rate_limit_error(exc, _depth=0) -> bool:
+    if exc is None or _depth > 3:
+        return False
+    text = str(exc or "")
+    if "code=-509" in text:
+        return True
+    for attr in ("__cause__", "__context__"):
+        nested = getattr(exc, attr, None)
+        if nested is not None and nested is not exc and _is_rate_limit_error(nested, _depth + 1):
+            return True
+    return False
 
 
 class PrivatePoll(HostView):
@@ -168,9 +182,9 @@ class PrivatePoll(HostView):
             except Exception as exc:
                 # -509 是账号级请求频控，继续遍历其他会话只会增加请求量。
                 # 交给外层统一退避，避免每个主循环周期都继续撞接口。
-                if "code=-509" in str(exc):
+                if _is_rate_limit_error(exc):
                     raise
-                logger.warning(f"[BiliBot] 私信会话 {talker_id} 拉取失败: {exc}")
+                logger.warning(f"[BiliBot] 私信会话 {talker_id} 拉取失败: {exception_detail(exc, None)}")
                 continue
 
             messages = list(payload.get("messages") or [])
@@ -283,6 +297,48 @@ class PrivatePoll(HostView):
         )
         return floor
 
+    def _apply_rate_limit_backoff(self, jittered, *, count_failed_gap=True):
+        """触发或升级私信 -509 指数退避，并同步到共享 HTTP 频控冷却。"""
+        if count_failed_gap:
+            # 只按成功轮询后定下的间隔抬下限；被限后的第一次试探不算，
+            # 那时可能还在 B站的惩罚期里，翻倍退避已经管着它。
+            failed_gap = int(getattr(self, "_private_message_last_delay", 0) or 0)
+            self._private_message_last_delay = 0
+            if failed_gap:
+                self._raise_private_message_floor(failed_gap)
+        previous = int(
+            getattr(self, "_private_message_backoff_seconds", 0) or 0
+        )
+        backoff = min(
+            3600,
+            max(600, previous * 2),
+        )
+        self._private_message_backoff_seconds = backoff
+        self._private_message_success_streak = 0
+        self._private_message_next_poll_at = time.monotonic() + jittered(backoff)
+        note_rl = getattr(self.bili_http, "note_rate_limit", None)
+        if callable(note_rl):
+            note_rl("private_messages", min_seconds=backoff)
+            self._private_message_seen_rate_limit_seq = int(
+                getattr(self.bili_http, "rate_limit_seq", 0) or 0
+            )
+            self._private_message_seen_rate_limit_until = float(
+                getattr(self.bili_http, "rate_limit_until", 0.0) or 0.0
+            )
+        if backoff != int(
+            getattr(self, "_private_message_last_warned_backoff", 0) or 0
+        ):
+            self._private_message_last_warned_backoff = backoff
+            logger.warning(
+                f"[BiliBot] 私信接口请求过于频繁，已暂停轮询 {backoff} 秒，"
+                "期间不会重复请求"
+            )
+        else:
+            logger.info(
+                f"[BiliBot] 私信接口仍处于频控，继续等待 {backoff} 秒"
+            )
+        return backoff
+
     async def _poll_private_messages(self):
         if not self.settings.get("ENABLE_PRIVATE_MESSAGES"):
             return
@@ -353,56 +409,22 @@ class PrivatePoll(HostView):
         last_activity = float(
             getattr(self, "_private_message_last_activity_at", 0.0) or 0.0
         )
-        current_interval = (
+        floor = self._relax_private_message_floor(now)
+        current_interval = max(
+            floor,
             active_interval
             if last_activity > 0 and now - last_activity <= active_window
-            else idle_interval
+            else idle_interval,
         )
         # 请求发出前先占住下一次时间，异常时也不会跟随评论主循环连续重试。
         self._private_message_next_poll_at = now + jittered(current_interval)
         try:
             messages = await self._poll_private_inbox()
         except Exception as exc:
-            if "code=-509" in str(exc):
-                # 只按成功轮询后定下的间隔抬下限；被限后的第一次试探不算，
-                # 那时可能还在 B站的惩罚期里，翻倍退避已经管着它。
-                failed_gap = int(getattr(self, "_private_message_last_delay", 0) or 0)
-                self._private_message_last_delay = 0
-                if failed_gap:
-                    self._raise_private_message_floor(failed_gap)
-                previous = int(
-                    getattr(self, "_private_message_backoff_seconds", 0) or 0
-                )
-                backoff = min(
-                    3600,
-                    max(600, previous * 2),
-                )
-                self._private_message_backoff_seconds = backoff
-                self._private_message_success_streak = 0
-                self._private_message_next_poll_at = time.monotonic() + jittered(backoff)
-                note_rl = getattr(self.bili_http, "note_rate_limit", None)
-                if callable(note_rl):
-                    note_rl("private_messages", min_seconds=backoff)
-                    self._private_message_seen_rate_limit_seq = int(
-                        getattr(self.bili_http, "rate_limit_seq", 0) or 0
-                    )
-                    self._private_message_seen_rate_limit_until = float(
-                        getattr(self.bili_http, "rate_limit_until", 0.0) or 0.0
-                    )
-                if backoff != int(
-                    getattr(self, "_private_message_last_warned_backoff", 0) or 0
-                ):
-                    self._private_message_last_warned_backoff = backoff
-                    logger.warning(
-                        f"[BiliBot] 私信接口请求过于频繁，已暂停轮询 {backoff} 秒，"
-                        "期间不会重复请求"
-                    )
-                else:
-                    logger.info(
-                        f"[BiliBot] 私信接口仍处于频控，继续等待 {backoff} 秒"
-                    )
+            if _is_rate_limit_error(exc):
+                self._apply_rate_limit_backoff(jittered, count_failed_gap=True)
             else:
-                logger.warning(f"[BiliBot] 私信轮询失败: {exc}")
+                logger.warning(f"[BiliBot] 私信轮询失败: {exception_detail(exc, None)}")
             return
 
         completed_at = time.monotonic()
@@ -471,25 +493,28 @@ class PrivatePoll(HostView):
                 if handled is False:
                     raise RuntimeError("消息处理未完成")
             except Exception as e:
+                rate_limited = _is_rate_limit_error(e)
+                if rate_limited:
+                    self._apply_rate_limit_backoff(jittered, count_failed_gap=False)
                 outcome, value = self._finish_private_message(message, error=e)
                 if outcome == "retry":
                     shared_until = float(getattr(self.bili_http, "rate_limit_until", 0.0) or 0.0)
                     retry_at = max(time.monotonic() + value, shared_until)
-                    self._private_message_next_poll_at = max(
-                        min(
-                            float(getattr(self, "_private_message_next_poll_at", retry_at)),
-                            retry_at,
-                        ),
-                        shared_until,
-                    )
+                    current_next = float(getattr(self, "_private_message_next_poll_at", retry_at))
+                    if rate_limited:
+                        self._private_message_next_poll_at = max(current_next, retry_at)
+                    else:
+                        self._private_message_next_poll_at = max(min(current_next, retry_at), shared_until)
                     logger.warning(
                         f"[BiliBot] 处理单条私信失败，将在约 {value} 秒后重试"
-                        f"（发送者 {message.get('sender_uid')}）: {e}"
+                        f"（发送者 {message.get('sender_uid')}）: {exception_detail(e, None)}"
                     )
                 else:
                     logger.error(
                         f"[BiliBot] 单条私信连续失败 {value} 次，已写入失败隔离记录"
-                        f"（发送者 {message.get('sender_uid')}）: {e}"
+                        f"（发送者 {message.get('sender_uid')}）: {exception_detail(e, None)}"
                     )
+                if rate_limited:
+                    break
             else:
                 self._finish_private_message(message)
