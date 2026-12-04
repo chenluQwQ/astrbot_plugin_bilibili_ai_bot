@@ -2804,27 +2804,30 @@ function bindContent() {
     setDraft(key, values);
     renderCurrentPage();
   }));
-  const search = content.querySelector("#settings-search");
-  if (search) search.addEventListener("input", () => {
-    state.settingsSearch = search.value;
-    const position = search.selectionStart;
-    content.innerHTML = renderBasics();
-    bindContent();
-    const next = content.querySelector("#settings-search");
-    next?.focus();
-    next?.setSelectionRange(position, position);
-  });
-  const allConfigSearch = content.querySelector("#allconfig-search");
-  if (allConfigSearch) allConfigSearch.addEventListener("input", () => {
-    state.allConfigSearch = allConfigSearch.value;
-    const position = allConfigSearch.selectionStart;
-    content.innerHTML = renderAllConfig();
-    bindContent();
-    const next = content.querySelector("#allconfig-search");
-    next?.focus();
-    next?.setSelectionRange(position, position);
-  });
+  bindConfigSearch("#settings-search", "settingsSearch", renderBasics);
+  bindConfigSearch("#allconfig-search", "allConfigSearch", renderAllConfig);
   if (state.currentPage === "account" && !state.account?.logged_in) generateQr();
+}
+
+// 配置搜索框：输入时整页重画。中文输入法拼字（composition）期间不重画，
+// 不然输入框被换掉，拼音会断掉；选完字（compositionend）再重画。
+function bindConfigSearch(selector, stateKey, render) {
+  const input = content.querySelector(selector);
+  if (!input) return;
+  const apply = () => {
+    state[stateKey] = input.value;
+    const position = input.selectionStart;
+    content.innerHTML = render();
+    bindContent();
+    const next = content.querySelector(selector);
+    next?.focus();
+    next?.setSelectionRange(position, position);
+  };
+  input.addEventListener("input", (event) => {
+    if (event.isComposing) return;
+    apply();
+  });
+  input.addEventListener("compositionend", apply);
 }
 
 function setActiveScheduleEvent(index) {
