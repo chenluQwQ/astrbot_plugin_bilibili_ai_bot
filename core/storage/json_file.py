@@ -43,7 +43,8 @@ class JsonFile:
             default = {}
         with _lock_for(self.path):
             try:
-                with open(self.path, "r", encoding="utf-8") as f:
+                # utf-8-sig：Windows 记事本存的文件开头有 BOM，按 utf-8 读会被当成坏文件挪走。
+                with open(self.path, "r", encoding="utf-8-sig") as f:
                     return json.load(f)
             except FileNotFoundError:
                 return default
