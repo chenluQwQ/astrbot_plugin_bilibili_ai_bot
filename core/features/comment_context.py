@@ -135,8 +135,53 @@ class CommentContext(HostView):
             return {"status": "ok", "detail": str(result.get("message") or "已看完")[:2200]}
         return {"status": "unavailable", "detail": str(result.get("message") or result.get("error") or "没看成")[:300]}
 
+    def _is_owner_video_comment(self, uid, oid, comment_type):
+        owner = str(self.settings.get("OWNER_MID") or "").strip()
+        return bool(owner) and str(uid or "") == owner and comment_type == 1 and str(oid).isdigit() and int(oid) > 0
+
+    async def _watch_owner_video(self, bvid):
+        """主人在视频评论区叫它：不管次数、不让模型决定，完整看完这个视频。
+        只剩「看过但忘了」的痕迹时重看一遍。"""
+        watch = self.watch_on_request._watch_video_and_save_memory
+        result = await watch(bvid, memory_source="owner_mention", owner_recommended=True)
+        if result.get("seen_only"):
+            result = await watch(bvid, memory_source="owner_mention", force_rewatch=True, owner_recommended=True)
+        if result.get("ok"):
+            return {"status": "ok", "detail": str(result.get("message") or "已看完")[:2200]}
+        return {"status": "unavailable", "detail": str(result.get("message") or result.get("error") or "没看成")[:300]}
+
+    async def _owner_watch_first(self, run, oid, comment_type, state, defer):
+        """主人的评论：回复前先把当前视频看完。30 秒内看完就接着回；没看完转后台，看完再回，返回 True。"""
+        if "video_info" not in state:
+            state["video_info"] = await self.bili_videos._get_video_info(oid)
+        info = state["video_info"] if isinstance(state["video_info"], dict) else {}
+        bvid = str(info.get("bvid") or "")
+        if not bvid:
+            return False
+        request = {"name": "watch_video", "bvid": bvid, "owner": True}
+        started = time.monotonic()
+        if defer is None:
+            outcome = await self._run_comment_inspection({
+                "request": request, "oid": oid, "comment_type": comment_type, "state": state})
+        else:
+            job = self._enqueue_comment_inspection(request, oid, comment_type, state, started)
+            if job is None:
+                logger.warning(f"[BiliBot] 主人叫看的视频排队满了，这次没先看 {bvid}")
+                return False
+            outcome = await self._await_comment_inspection(job)
+            if outcome is None:
+                job["defer"] = defer
+                job["resume"] = {"run": run, "state": state}
+                logger.info(f"[BiliBot] 🎬 主人在评论区叫看 {bvid}，转后台看完再回复")
+                return True
+        status, text = self._outcome_answer(outcome)
+        run.record("watch_video", {"bvid": bvid}, status, text, time.monotonic() - started)
+        return False
+
     async def _execute_comment_context_tool(self, request, oid, comment_type, state):
         name = request["name"]
+        if request.get("owner"):
+            return await self._watch_owner_video(request["bvid"])
         if name not in self._comment_context_tools(oid, comment_type):
             return {"status": "unavailable", "detail": "当前场景或配置不允许此查询"}
         if name == "watch_video":
@@ -230,7 +275,7 @@ class CommentContext(HostView):
             resume = job["resume"]
             status, text = self._outcome_answer(outcome)
             name = job["request"]["name"]
-            args = {key: value for key, value in job["request"].items() if key != "name"}
+            args = {key: value for key, value in job["request"].items() if key not in ("name", "owner")}
             resume["run"].record(name, args, status, text, time.monotonic() - job["started"])
             logger.info(f"[BiliBot] 评论资料请求 {name}: {status}")
             try:
@@ -386,6 +431,13 @@ class CommentContext(HostView):
             situation += "\n\n【说明】这条评论是一段时间前收到的，你刚刚看完视频才来回复。\n" + self._comment_material(run)
         else:
             run, state = self._comment_tool_run(), {}
+            if not test_mode and not suspicious and self._is_owner_video_comment(uid, oid, comment_type):
+                if await self._owner_watch_first(run, oid, comment_type, state, defer):
+                    return {"decision": "deferred"}
+                if run.answers:
+                    head = ("【说明】这是主人在视频下的评论，你先把这个视频看完了。" if run.trace[-1]["status"] == "ok"
+                            else "【说明】这是主人在视频下的评论，你想先看完这个视频，但没看成。")
+                    situation += f"\n\n{head}\n" + self._comment_material(run)
         if run.exhausted:
             names = []
         if self.settings.get("ENABLE_BILI_EMOTES"):

@@ -98,3 +98,58 @@ class CommentWatchVideoTests(WithToolFakes, unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OwnerMentionWatchTests(WithToolFakes, unittest.IsolatedAsyncioTestCase):
+    """#108：主人在视频评论区叫它，先把这个视频看完再回，不看次数、不让模型决定。"""
+
+    def owner_bot(self, script, watched=None):
+        bot = make_bot(script, watched)
+        bot.config["OWNER_MID"] = "1"  # flow() 里评论者 uid 是 "1"
+        bot.config["COMMENT_WATCH_VIDEO_DAILY_LIMIT"] = 0
+        return bot
+
+    async def test_owner_comment_watches_current_video_first(self):
+        bot = self.owner_bot([response()])
+        bot.comment_context._COMMENT_INSPECT_INLINE_WAIT = 1
+        result = await bot.flow(defer=AsyncMock())
+        self.assertEqual(result["decision"], "reply")
+        bot.watch_on_request._watch_video_and_save_memory.assert_awaited_once_with(
+            BV, memory_source="owner_mention", owner_recommended=True)
+        prompt = bot.tool_loop.calls[0]["prompt"]
+        self.assertIn("主人在视频下的评论，你先把这个视频看完了", prompt)
+        self.assertIn("讲做饭的", prompt)
+
+    async def test_slow_owner_watch_defers_then_replies(self):
+        release = asyncio.Event()
+
+        async def slow(*_args, **_kw):
+            await release.wait()
+            return {"ok": True, "message": "看完了：很好笑"}
+
+        bot = self.owner_bot([response()], watched=slow)
+        resumed = asyncio.get_running_loop().create_future()
+
+        async def defer(resume):
+            resumed.set_result(resume)
+
+        self.assertEqual(await bot.flow(defer=defer), {"decision": "deferred"})
+        self.assertEqual(bot.tool_loop.calls, [])
+        release.set()
+        final = await bot.flow(resume=await asyncio.wait_for(resumed, 1))
+        self.assertEqual(final["decision"], "reply")
+        self.assertIn("很好笑", bot.tool_loop.calls[-1]["prompt"])
+
+    async def test_forgotten_video_is_rewatched(self):
+        results = [{"ok": True, "seen_only": True, "message": "曾经看过"}, {"ok": True, "message": "重看了"}]
+        bot = self.owner_bot([response()], watched=lambda *_a, **_k: results.pop(0))
+        bot.comment_context._COMMENT_INSPECT_INLINE_WAIT = 1
+        await bot.flow(defer=AsyncMock())
+        last = bot.watch_on_request._watch_video_and_save_memory.await_args
+        self.assertTrue(last.kwargs["force_rewatch"])
+
+    async def test_other_people_do_not_trigger(self):
+        bot = make_bot([response()])
+        bot.config["OWNER_MID"] = "999"
+        await bot.flow(defer=AsyncMock())
+        bot.watch_on_request._watch_video_and_save_memory.assert_not_awaited()

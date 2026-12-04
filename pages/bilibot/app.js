@@ -2295,7 +2295,7 @@ function renderTodayVideoFailure(item) {
 }
 
 function renderTodayVideo(item) {
-  const meta = [item.up_name, item.tname, item.mood && `心情：${item.mood}`].filter(Boolean).map(esc).join(" · ");
+  const meta = [item.owner_recommended && "主人推荐", item.up_name, item.tname, item.mood && `心情：${item.mood}`].filter(Boolean).map(esc).join(" · ");
   return timelineItem(item, "video", `
     <div class="tl-head"><h3>看了${videoLink(item.bvid, `《${item.title || item.bvid || "未知视频"}》`)}</h3>${todayScore(item.score, item.failed)}</div>
     ${meta ? `<p class="tl-meta">${meta}</p>` : ""}

@@ -235,6 +235,26 @@ class VideoRecallTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await bot.seen_videos.has_seen(BV))
 
 
+    async def test_owner_recommended_watch_goes_into_watch_log(self):
+        # #108：主人叫看的，看完评上分就进观看流水，喜好信号跟主动看片一样算进口味
+        for owner, logged in ((True, True), (False, False)):
+            bot = Bot()
+
+            async def media(info):
+                info["analysis_basis"] = "video_media"
+                return "画面里先切木板，再安装榫头"
+
+            bot.video_watch._analyze_video_with_vision_inner = media
+            bot.video_evaluate._evaluate_video = AsyncMock(return_value={
+                "score": 8, "mood": "开心", "review": "好看", "preference_signals": [
+                    {"type": "theme", "value": "木工", "polarity": "like", "strength": 0.8, "evidence": "榫头"}]})
+            await bot.watch_on_request._watch_video_and_save_memory(BV, owner_recommended=owner)
+            rows = [row for row in bot.activity_logs.watch.recent() if row.get("bvid") == BV]
+            self.assertEqual(bool(rows), logged)
+            if logged:
+                self.assertEqual(rows[-1]["source"], "owner_recommend")
+                self.assertEqual(rows[-1]["preference_signals"][0]["value"], "木工")
+
 class PostingAndRatingTests(unittest.IsolatedAsyncioTestCase):
     async def test_public_moderate_score_is_material_but_private_chat_is_not(self):
         bot = Bot()

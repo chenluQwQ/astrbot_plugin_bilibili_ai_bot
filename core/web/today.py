@@ -131,6 +131,7 @@ def _video(item: dict[str, Any], config: Any = None) -> dict[str, Any]:
         "analysis_basis": str(item.get("analysis_basis") or ""),
         "content_analyzed": bool(item.get("content_analyzed")) if "content_analyzed" in item else (not failed),
         "failed": failed,
+        "owner_recommended": str(item.get("source") or "") == "owner_recommend",
         "fail_stage": diag["fail_stage"] if diag else "",
         "fail_reason": diag["fail_reason"] if diag else "",
         "diagnostic": diag["diagnostic"] if diag else None,
