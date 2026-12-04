@@ -13,6 +13,7 @@ async def inject_bili_memory(app, event, req):
             return
         if app.inject_recent_group_share(event, req):
             logger.debug("[BiliBot] recent group share context injected before user message")
+        _inject_owner_feedback_hint(app, event, req)
         qq_id = str(event.get_sender_id())
         bindings = app.qq_bindings()
         if qq_id not in bindings:
@@ -109,3 +110,19 @@ def _recent_self_watched(watch_log, bili_uid, redact, *, days=2, limit=5):
         if len(lines) >= limit:
             break
     return list(reversed(lines))
+
+
+def _inject_owner_feedback_hint(app, event, req):
+    """分享后问过主人喜不喜欢、还在等回话：在主人那个私聊会话里提示一句。
+    追问发在 OWNER_QQ_UMO，就按这个会话认人，不要求做过 B站绑定。"""
+    umo = str(app.settings.get("OWNER_QQ_UMO") or "").strip()
+    if not umo or str(getattr(event, "unified_msg_origin", "") or "") != umo:
+        return
+    try:
+        if not event.is_admin():
+            return
+    except Exception:
+        return
+    hint = app.owner_feedback_hint()
+    if hint:
+        app.inject_context_block(req, hint)

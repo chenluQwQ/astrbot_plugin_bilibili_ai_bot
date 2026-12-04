@@ -461,6 +461,9 @@ class BotApp(HostView):
     def record_owner_feedback(self, liked, points, bvid=""):
         return self._host.owner_feedback.record(liked, points, bvid)
 
+    def owner_feedback_hint(self):
+        return self._host.owner_feedback.hint()
+
     def comment_syncs(self):
         return self.dynamic_post.comment_syncs()
 

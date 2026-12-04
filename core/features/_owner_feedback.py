@@ -73,6 +73,19 @@ class OwnerFeedback(HostView):
         logger.info(f"[BiliBot] 💬 分享后问了主人一句：{parsed['text'][:30]}")
         return True
 
+    def hint(self, now=None):
+        """还在等主人回话时，给 QQ 对话的一段提示；没在等返回空串。
+        追问那句是插件直接发的，不在 AstrBot 的对话记录里，不提示的话模型不知道自己问过。"""
+        now = time.time() if now is None else now
+        pending = self._state().get("pending") or {}
+        if not pending.get("bvid") or now - float(pending.get("ts") or 0) > PENDING_SECONDS:
+            return ""
+        title = wrap_untrusted(f"《{str(pending.get('title') or pending['bvid'])[:80]}》", "shared_video")
+        return (
+            f"你前面在私聊里把这个视频分享给了对方，还问了一句觉得怎么样：{title}\n"
+            "对方这条要是在说喜不喜欢这个视频，可以用 bili_owner_feedback 记下来；说的是别的就不用管。"
+        )
+
     def record(self, liked, points, bvid="", now=None):
         """主人说了喜不喜欢：喜欢的点加进口味标签；不喜欢的去掉对应标签、记一条「不太喜欢」。返回给模型的话。"""
         now = time.time() if now is None else now
