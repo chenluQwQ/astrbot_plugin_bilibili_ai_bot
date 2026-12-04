@@ -65,6 +65,15 @@ class ToolWatchBackgroundTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0)
         self.assertEqual(self.plugin.app.tool_watch_jobs, {})
 
+    async def test_admin_request_counts_as_owner_recommended(self):
+        # QQ 里主人（管理员）叫看的算主人推荐，别人叫看的不算
+        self.release.set()
+        for admin, expected in ((True, True), (False, False)):
+            event = types.SimpleNamespace(unified_msg_origin="u", message_str="看看", is_admin=lambda a=admin: a)
+            await self.watch(tool_context(event), bvid=f"BV1own{admin}")
+            kwargs = self.plugin.watch_on_request._watch_video_and_save_memory.await_args.kwargs
+            self.assertEqual(kwargs["owner_recommended"], expected)
+
     async def test_slow_watch_returns_pending_and_keeps_going(self):
         result = await self.watch(tool_context(), bvid="BV1slow")
         self.assertEqual(result, WATCH_PENDING_MESSAGE)

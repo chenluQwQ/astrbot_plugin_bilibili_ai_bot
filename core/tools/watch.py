@@ -26,9 +26,10 @@ def build(kit):
 
     private_share_last_sent = {}
     private_share_lock = asyncio.Lock()
-    async def _watch_video_for_tool(bvid, *, force_rewatch=False):
+    async def _watch_video_for_tool(bvid, *, force_rewatch=False, owner_recommended=False):
         result = await app.watch_video(
-            bvid, memory_source="tool_watch", force_rewatch=force_rewatch
+            bvid, memory_source="tool_watch", force_rewatch=force_rewatch,
+            owner_recommended=owner_recommended,
         )
         if result.get("ok"):
             result["message"] += (
@@ -84,8 +85,10 @@ def build(kit):
         if task.cancelled():
             return "⚠️ 看片被中断了。"
         return task.result()
-    async def _watch_video_message(bvid, *, force_rewatch=False):
-        return (await _watch_video_for_tool(bvid, force_rewatch=force_rewatch))["message"]
+    async def _watch_video_message(bvid, *, force_rewatch=False, owner_recommended=False):
+        return (await _watch_video_for_tool(
+            bvid, force_rewatch=force_rewatch, owner_recommended=owner_recommended,
+        ))["message"]
     @dataclass
     class WatchVideoTool(FunctionTool[AstrAgentContext]):
         name: str = "watch_video"
@@ -101,6 +104,11 @@ def build(kit):
 
         async def call(self, context: ContextWrapper[AstrAgentContext], **kwargs) -> ToolExecResult:
             event = getattr(getattr(context, "context", None), "event", None)
+            # QQ 里管理员（主人）叫它看的算主人推荐：看完进观看流水、算进口味。
+            try:
+                by_owner = bool(event is not None and event.is_admin())
+            except Exception:
+                by_owner = False
             force = False
             if kwargs.get("force_rewatch") is True and event is not None:
                 import re
@@ -112,7 +120,7 @@ def build(kit):
             bvid = str(kwargs.get("bvid", "") or "").strip()
             return await _run_watch_job(
                 f"watch:{bvid.lower()}",
-                lambda: _watch_video_message(bvid, force_rewatch=force),
+                lambda: _watch_video_message(bvid, force_rewatch=force, owner_recommended=by_owner),
                 event,
             )
     async def _watch_and_share_private(receiver_mid, requested_bvid, cooldown, key):

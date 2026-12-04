@@ -30,6 +30,21 @@ def _yt_dlp_error(stderr):
     return re.split(r"[;,.]? *please report this issue", text, flags=re.IGNORECASE)[0]
 
 
+# 连不上、断开、解析不了域名这类错误跟格式无关：换个格式还是同一个网页、同一条线路，
+# 逐档重试只是多等几轮。碰到就不再换格式，直接去探线路换镜像。
+_NETWORK_ERROR_HINTS = (
+    "unable to download webpage", "unable to download video data", "unable to download json",
+    "name resolution", "name or service not known", "failed to resolve", "getaddrinfo",
+    "connection reset", "connection refused", "connection aborted", "network is unreachable",
+    "timed out", "remote end closed", "incompleteread", "ssl:", "eof occurred",
+)
+
+
+def _is_network_error(message):
+    text = str(message or "").lower()
+    return any(hint in text for hint in _NETWORK_ERROR_HINTS)
+
+
 # 有的机器连不上 B 站分到的视频线路。各线路的路径和签名通用，换个域名就能下到同一份文件，
 # 所以直连全失败时探一下线路，不通就换下面这几个镜像。
 _CDN_SUFFIX = ".bilivideo.com"
@@ -268,6 +283,12 @@ class VideoFiles:
                     idx += 1
                     continue
                 last_err = _yt_dlp_error(redact_proxy_error(stderr, self.config))[:200] if stderr else "unknown error"
+                if _is_network_error(last_err):
+                    logger.info(
+                        f"[BiliBot] 格式 {format_index}/{total_formats} 下载失败({bvid})，是网络问题，"
+                        f"不再换格式: {last_err[:80]}"
+                    )
+                    break
                 next_step = "尝试下一个格式" if format_index < total_formats else "已无后续格式"
                 logger.info(
                     f"[BiliBot] 格式 {format_index}/{total_formats} 下载失败({bvid})，"
@@ -347,7 +368,7 @@ class VideoFiles:
             while idx < total_formats:
                 fmt = formats[idx]
                 self._cleanup_partial_downloads(bvid, output_dir=output_dir)
-                code, _, _ = await self._run_process(
+                code, _, stderr = await self._run_process(
                     "yt-dlp", "--load-info-json", info_file,
                     "-o", output_template,
                     "--format", fmt,
@@ -369,6 +390,9 @@ class VideoFiles:
                             idx = total_formats - 1
                             continue
                         break
+                elif stderr and _is_network_error(_yt_dlp_error(stderr)):
+                    logger.info(f"[BiliBot] 镜像 {mirror} 也连不上({bvid})，不再换格式")
+                    break
                 idx += 1
             return None
         finally:

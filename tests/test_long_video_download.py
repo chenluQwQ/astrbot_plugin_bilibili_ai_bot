@@ -42,5 +42,20 @@ class LongVideoDownloadTest(unittest.TestCase):
         self.assertEqual(probe.timeouts, [120] * len(probe.video_files._format_fallbacks(480)))
 
 
+
+class NetworkErrorDownloadTest(unittest.TestCase):
+    """网络错误跟格式无关，不逐档重试。"""
+
+    def test_network_error_stops_trying_formats(self):
+        err = "ERROR: [BiliBili] BV1TEST12345: Unable to download webpage: <urlopen error [Errno -3] Temporary failure in name resolution>"
+        probe = Probe([(1, "", err)] * 10)
+        self.assertIsNone(download(probe, duration=60))
+        self.assertEqual(len(probe.timeouts), 1)
+
+    def test_format_error_still_tries_next_format(self):
+        probe = Probe([(1, "", "ERROR: Requested format is not available")] * 10)
+        self.assertIsNone(download(probe, duration=60))
+        self.assertEqual(len(probe.timeouts), len(probe.video_files._format_fallbacks(480)))
+
 if __name__ == "__main__":
     unittest.main()
