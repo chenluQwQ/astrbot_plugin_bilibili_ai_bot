@@ -304,3 +304,31 @@ class TodayIdeaPoolTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TodayVideoFailureTests(unittest.TestCase):
+    def test_failed_video_shows_stage_reason_and_media_errors(self):
+        item = {
+            "time": "2026-12-04 10:20", "bvid": "BV1xxxxxxxxx", "title": "t", "evaluation_status": "failed",
+            "analysis_basis": "summary_failed",
+            "diagnostic": {
+                "stage": "model_request", "reason": "超时", "elapsed_seconds": 1.5,
+                "media_errors": [{"stage": "summary", "reason": "总结模型返回空内容"}],
+                "model_call": {"provider": "p1"},
+            },
+        }
+        view = today._video(item)
+        self.assertTrue(view["failed"])
+        self.assertEqual(view["fail_stage"], "模型请求失败")
+        self.assertEqual(view["fail_reason"], "超时")
+        self.assertEqual(view["diagnostic"]["media_errors"][0]["stage_label"], "内容总结")
+        self.assertEqual(view["diagnostic"]["model"], "p1")
+
+    def test_old_failed_record_without_diagnostic_still_renders(self):
+        view = today._video({"time": "2026-12-04 10:20", "bvid": "BV1xxxxxxxxx", "evaluation_status": "failed"})
+        self.assertEqual(view["fail_reason"], "这条是旧记录，没存失败原因")
+
+    def test_succeeded_video_has_no_diagnostic(self):
+        view = today._video({"time": "2026-12-04 10:20", "bvid": "BV1xxxxxxxxx", "score": 8})
+        self.assertIsNone(view["diagnostic"])
+        self.assertEqual(view["fail_reason"], "")

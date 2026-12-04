@@ -231,7 +231,7 @@ class VideoRecallTests(unittest.IsolatedAsyncioTestCase):
         bot.video_watch._analyze_video_with_vision_inner = metadata
         bot.video_evaluate._evaluate_video = AsyncMock(return_value=None)
         await bot.watch_on_request._watch_video_and_save_memory(BV)
-        self.assertFalse(bot.files[config.VIDEO_MEMORY_FILE][BV]["content_analyzed"])
+        self.assertNotIn(BV, bot.files.get(config.VIDEO_MEMORY_FILE, {}))
         self.assertFalse(await bot.seen_videos.has_seen(BV))
 
 
