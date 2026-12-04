@@ -36,9 +36,8 @@ async def inject_bili_memory(app, event, req):
             if activity:
                 app.inject_context_block(req, activity)
         # Historical memory remains opt-in and separately isolated.
+        # 旧开关 ENABLE_SAFE_CROSS_PLATFORM_MEMORY 只在网页上改模式时同步，直接改配置文件的人会被它挡住，不再看它。
         if app.settings.get("MEMORY_ISOLATION_MODE") != "safe_share":
-            return
-        if not app.settings.get("ENABLE_SAFE_CROSS_PLATFORM_MEMORY"):
             return
 
         from ..security.redact import contains_credentials, redact_outbound
@@ -68,16 +67,45 @@ async def inject_bili_memory(app, event, req):
                 safe_memories.append(clip(redacted, 260))
             if len(safe_memories) >= 3:
                 break
-        if not safe_memories:
+        watched = _recent_self_watched(app.watch_log(), bili_uid, redact_outbound)
+        if not safe_memories and not watched:
             return
         policy = str(app.settings.get("CROSS_PLATFORM_MEMORY_PROMPT") or "")[:600]
         bind_ctx = (
             "【B站侧安全共享摘要】\n"
             f"共享规则：{policy}\n"
             + "\n".join(f"- {text}" for text in safe_memories)
+            + (("\n" if safe_memories else "") + "最近自己在B站看的视频：\n" + "\n".join(f"- {text}" for text in watched) if watched else "")
             + "\n这些内容已做硬脱敏，只能作为轻量生活背景；不得反推出UID、第三方身份、私信原文、账号凭据或系统信息。"
         )
         app.inject_context_block(req, bind_ctx)
         logger.debug("[BiliBot] 已向主人侧注入脱敏后的B站趣事摘要")
     except Exception as e:
         logger.error(f"[BiliBot] 记忆注入失败: {e}")
+
+
+def _recent_self_watched(watch_log, bili_uid, redact, *, days=2, limit=5):
+    """最近两天自己看完、评上分的视频：时间、标题、UP主、评分、感想。看失败的不算。
+    这些记忆没有 user_id，按主人 UID 查记忆查不到，所以从观看流水里拿。"""
+    from datetime import datetime, timedelta
+    cutoff = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d %H:%M")
+    lines = []
+    for item in reversed(watch_log or []):
+        if not isinstance(item, dict) or item.get("evaluation_status") == "failed":
+            continue
+        stamp = str(item.get("time") or "")
+        if stamp < cutoff:
+            break
+        title = str(item.get("title") or "").strip()
+        if not title or item.get("score") in (None, ""):
+            continue
+        up = str(item.get("up_name") or "").strip()
+        review = str(item.get("review") or "").strip()
+        text = f"{stamp[5:16]} 看了《{title}》" + (f"（{up}）" if up else "") + f"，{item['score']}/10"
+        if review:
+            text += f"，感想：{review}"
+        text, _ = redact(text, internal=True)
+        lines.append(clip(text.replace(str(bili_uid), "[UID已隐藏]"), 200))
+        if len(lines) >= limit:
+            break
+    return list(reversed(lines))
