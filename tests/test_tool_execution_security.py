@@ -247,7 +247,7 @@ class ToolExecutionSecurityTests(unittest.TestCase):
         )
         self.assertIn("已完成视频分析", result)
         self.plugin.watch_on_request._watch_video_and_save_memory.assert_awaited_once_with(
-            "BV1test", memory_source="tool_watch", force_rewatch=False
+            "BV1test", memory_source="tool_watch", force_rewatch=False, owner_recommended=False
         )
 
     def test_group_user_cannot_read_memory_or_following_data(self):

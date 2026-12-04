@@ -381,9 +381,10 @@ class BotApp(HostView):
     async def followed_bangumi(self, follow_status=0):
         return await self.bili_bangumi._get_followed_bangumi(follow_status=follow_status)
 
-    async def watch_video(self, video_id, memory_source="tool_watch", *, force_rewatch=False):
+    async def watch_video(self, video_id, memory_source="tool_watch", *, force_rewatch=False, owner_recommended=False):
         return await self.watch_on_request._watch_video_and_save_memory(
             video_id, memory_source=memory_source, force_rewatch=force_rewatch,
+            owner_recommended=owner_recommended,
         )
 
     async def watch_videos_report(self):
