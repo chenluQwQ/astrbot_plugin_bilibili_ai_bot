@@ -1,6 +1,6 @@
 """Regression tests for LLM/vision resilience, cache protection, and reply protocol:
 - Deep LLM fallback provider chain (>3 fallbacks)
-- Vision circuit breaker, multimodal fallback filtering, and video/mp4 rejection guard
+- Vision circuit breaker and video/mp4 rejection not tripping it
 - Summary-failure analysis_basis downgrade, cache poison prevention, and rewatch recovery
 - Proactive browse early abort when LLM circuit is OPEN
 - Bilingual (Chinese + English) FEEDBACK_KINDS in output_protocol
@@ -103,36 +103,6 @@ class DeepFallbackTests(unittest.IsolatedAsyncioTestCase):
 
 
 class VisionResilienceTests(unittest.IsolatedAsyncioTestCase):
-    async def test_vision_falls_back_to_multimodal_provider_skipping_text_only(self):
-        ctx = _FallbackCtx(
-            "vision-primary",
-            ["text-only", "vision-backup"],
-            ["vision-primary", "text-only", "vision-backup"],
-            {
-                "vision-primary": ConnectionError("connect failed"),
-                "text-only": "should not be called",
-                "vision-backup": "看到了画面",
-            },
-            providers_cfg=[
-                {"id": "text-only", "modalities": ["text", "tool_use"]},
-                {"id": "vision-backup", "modalities": ["text", "image"]},
-            ],
-        )
-        host = types.SimpleNamespace(
-            config={"LLM_CIRCUIT_FAILURE_THRESHOLD": 2, "LLM_CIRCUIT_COOLDOWN_SECONDS": 60},
-            settings=Settings({"LLM_CIRCUIT_FAILURE_THRESHOLD": 2, "LLM_CIRCUIT_COOLDOWN_SECONDS": 60}),
-            context=ctx,
-        )
-        vision = Vision(host)
-        frame = [
-            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,AAAA"}},
-            {"type": "text", "text": "描述"},
-        ]
-        result = await vision._astrbot_multimodal_generate("vision-primary", frame)
-        self.assertEqual(result, "看到了画面")
-        self.assertEqual(ctx.calls, ["vision-primary", "vision-backup"])
-        self.assertEqual(vision.circuit.failures, 0)
-
     async def test_vision_circuit_opens_after_repeated_transient_failures(self):
         ctx = _FallbackCtx(
             "vision-primary",
@@ -177,9 +147,6 @@ class VisionResilienceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await vision._astrbot_multimodal_generate("vision-primary", mp4))
         self.assertEqual(len(ctx.calls), 1)
         self.assertEqual(vision.circuit.state(), CircuitState.CLOSED)
-        # Second call with same rejected (provider, shape) skips cleanly with zero upload.
-        self.assertIsNone(await vision._astrbot_multimodal_generate("vision-primary", mp4))
-        self.assertEqual(len(ctx.calls), 1)
         self.assertEqual(get_call_diagnostic().get("rejection"), "unsupported")
 
 

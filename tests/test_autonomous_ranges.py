@@ -526,7 +526,8 @@ def _check_concrete_preference_signals_feed_search_fallback():
             {"type": "theme", "value": "流水线解说", "polarity": "fatigue", "strength": 0.8},
         ],
     }]
-    probe = ProactiveProbe({"PROACTIVE_TASTE_WINDOW_DAYS": 7})
+    # 喜好日按日期掷骰，固定成必中，不然某些日子这条会挂。
+    probe = ProactiveProbe({"PROACTIVE_TASTE_WINDOW_DAYS": 7, "PROACTIVE_PREFERENCE_DAY_CHANCE": 1})
 
     fallback = probe.video_discovery._fallback_proactive_search_queries(history)
     summary = probe.taste._format_recent_preference_summary(history)
