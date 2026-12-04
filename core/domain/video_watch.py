@@ -628,7 +628,13 @@ UP主：{video_info.get('up_name') or video_info.get('owner_name', '未知')}
         if key in cache:
             candidates = [cache[key]]
         elif fmt == "auto":
-            candidates = list(_AUTO_PROBE_ORDER)
+            # 回复过格式不对的记录的报文跳过，换下一种试（见 _drop_bad_direct_format）。
+            bad = self._video_bad_output_map().get(key, set())
+            candidates = [item for item in _AUTO_PROBE_ORDER if item not in bad]
+            if not candidates:
+                skip.add(key)
+                logger.warning(f"[BiliBot] 📹 每种直读报文回的记录格式都不对，跳过直读改用截帧{label}")
+                return None
         else:
             candidates = [fmt]
         try:
@@ -728,7 +734,9 @@ UP主：{video_info.get('up_name') or video_info.get('owner_name', '未知')}
                     except VideoTimelineError as exc:
                         media_failure(video_info, "video_model", f"视频模型的记录格式不对: {exc}", self.config)
                         logger.warning(f"[BiliBot] 📹 视频模型记录格式校验不过{label}: {exc}（回复 {len(direct)} 字）")
-                        return None
+                        if not self._drop_bad_direct_format(provider_id, model, fmt):
+                            return None
+                        # auto 锁定的报文回了一大段不合格式的话：解锁，下一段换一种报文；这一段改用截帧。
                 if self._video_vision_dead_reason(self._video_direct_key(provider_id, model, fmt)):
                     # 鉴权失败、模型不存在：换成截帧也是同一个模型，不再多调一次。
                     return None
@@ -861,6 +869,26 @@ UP主：{video_info.get('up_name') or video_info.get('owner_name', '未知')}
         if cache is None:
             cache = self._video_format_probe = {}
         return cache
+
+    def _video_bad_output_map(self):
+        """能力探测键 → 回过格式不对的记录的报文（auto 才用）。"""
+        bad = getattr(self, "_video_bad_output", None)
+        if bad is None:
+            bad = self._video_bad_output = {}
+        return bad
+
+    def _drop_bad_direct_format(self, provider_id, model, fmt):
+        """auto 锁定的报文回的记录格式不对：解锁并记下，下次从下一种开始试。
+        有的模型换个报文就能按要求回 JSON；只认回成功不认格式，会一直锁在错的那种上。"""
+        if fmt != "auto":
+            return False
+        key = self._video_direct_key(provider_id, model, fmt)
+        locked = self._video_format_probe_cache().pop(key, None)
+        if not locked:
+            return False
+        self._video_bad_output_map().setdefault(key, set()).add(locked)
+        logger.info(f"[BiliBot] 📹 {locked} 报文回的记录格式不对，下一段换一种报文试")
+        return True
 
     def _video_too_large_map(self):
         """能力探测键 → 被拒过的最小片段字节数。"""

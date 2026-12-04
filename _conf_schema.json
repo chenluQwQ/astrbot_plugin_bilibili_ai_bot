@@ -587,6 +587,17 @@
       "step": 1
     }
   },
+  "PROACTIVE_VIDEO_MAX_MINUTES": {
+    "description": "【主动看视频】跳过超过几分钟的视频",
+    "type": "int",
+    "default": 0,
+    "min": 0,
+    "max": 600,
+    "condition": {
+      "ENABLE_PROACTIVE": true
+    },
+    "hint": "主动看视频时，比这个长的直接跳过，不下载。0 表示不限制。备忘里记着要看的、别人叫它看的不受影响。"
+  },
   "PROACTIVE_DAILY_LIMIT": {
     "description": "【主动看视频】每天最多看几个视频",
     "type": "int",

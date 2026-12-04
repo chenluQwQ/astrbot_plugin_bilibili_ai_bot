@@ -61,6 +61,19 @@ class WatchVideo(HostView):
     def _proactive_per_video_comment(self):
         return max(0, min(1, int(self.settings.get("PROACTIVE_COMMENT_COUNT") or 0)))
 
+    def _too_long_to_watch(self, video, analysis_info):
+        """超过「跳过超过几分钟的视频」就返回原因，没超或没设返回空串。备忘里记着要看的不跳。"""
+        if video.get("_source") == "memo":
+            return ""
+        try:
+            limit = int(self.settings.get("PROACTIVE_VIDEO_MAX_MINUTES") or 0)
+            duration = float(analysis_info.get("duration") or 0)
+        except (TypeError, ValueError):
+            return ""
+        if limit <= 0 or duration <= limit * 60:
+            return ""
+        return f"{int(duration // 60)} 分钟，超过设的 {limit} 分钟"
+
     async def _watch_one_video(self, watch_round, video):
         """主流程和特别关注共用。返回 True 表示完整看完，需要在下一个视频前等待。"""
         bvid = video["bvid"]
@@ -76,6 +89,10 @@ class WatchVideo(HostView):
                 "cid": vi.get("cid", 0),
             } if vi else {"bvid": bvid}),
         }
+        too_long = self._too_long_to_watch(video, analysis_info)
+        if too_long:
+            logger.info(f"[BiliBot] ⏭️ 跳过《{str(analysis_info.get('title', ''))[:40]}》：{too_long}")
+            return False
         path = []
         await self._prepare_comment_draft(watch_round, oid, analysis_info)
         video_description = await self.video_watch._analyze_video_with_vision(analysis_info)
