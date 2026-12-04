@@ -113,6 +113,13 @@ class ProactiveBrowse(HostView):
         for video in unique:
             if watch_round.watch_count >= daily_watch:
                 break
+            remaining_open = self._llm_circuit_open_remaining()
+            if remaining_open > 0:
+                logger.warning(
+                    f"[BiliBot] ⚠️ 模型服务熔断冷却中（约 {max(1, int(remaining_open))} 秒），"
+                    "提前结束本轮主动看视频，避免继续消耗配额"
+                )
+                break
             if str(video.get("up_mid", "")) == self.settings.get("DEDE_USER_ID"):
                 continue
             if video.get("_source") == "memo":  # 备忘是自己挑过的，不再过标题筛选
@@ -134,6 +141,13 @@ class ProactiveBrowse(HostView):
             if not await self.watch_video._watch_one_video(watch_round, video):
                 if video.get("_rewatch_retry") and video.get("_memo_id") is not None:
                     self.memo_watch.finish(video["_memo_id"], "补看了一次，还是没看成")
+                remaining_open = self._llm_circuit_open_remaining()
+                if remaining_open > 0:
+                    logger.warning(
+                        f"[BiliBot] ⚠️ 模型服务已进入熔断冷却（约 {max(1, int(remaining_open))} 秒），"
+                        "提前结束本轮主动看视频"
+                    )
+                    break
                 continue
             if video.get("_memo_id") is not None:
                 self.memo_watch.finish(video["_memo_id"], f"看了《{str(video.get('title', ''))[:40]}》")
@@ -145,6 +159,20 @@ class ProactiveBrowse(HostView):
             f"本轮评论了 {max(0, watch_round.comment_count - comments_before_run)} 条"
         )
         await self._post_video_dynamic(watch_round.dynamic_candidates)
+
+    def _llm_circuit_open_remaining(self) -> float:
+        """检查生成/默认 LLM 熔断器是否处于 OPEN 冷却态，返回剩余秒数。"""
+        try:
+            models = self.models
+        except AttributeError:
+            return 0.0
+        checker = getattr(models, "circuit_open_remaining", None)
+        if callable(checker):
+            try:
+                return max(float(checker("GENERATION") or 0.0), float(checker() or 0.0))
+            except Exception:
+                return 0.0
+        return 0.0
 
     def _proactive_round_budget(self, watch_log, max_watch=None, max_comment=None):
         """本轮最多看几个、全天最多评论几条；今天已到上限时看视频数量返回 None。"""

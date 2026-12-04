@@ -48,8 +48,11 @@ class SeenVideos(HostView):
 
         def add(bvid, item=None, source="legacy"):
             data = item if isinstance(item, dict) else {}
-            if data.get("content_analyzed") is False or (
-                data.get("source") == "group_share" and not data.get("content_analyzed")
+            if (
+                data.get("content_analyzed") is False
+                or data.get("evaluation_status") == "failed"
+                or data.get("analysis_basis") in {"metadata", "seen_only", "summary_failed"}
+                or (data.get("source") == "group_share" and not data.get("content_analyzed"))
             ):
                 return
             key = str(bvid or data.get("bvid") or "").strip()

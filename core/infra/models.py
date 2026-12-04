@@ -17,6 +17,10 @@ class Models:
     def _llm_gateway(self):
         return self._gateway
 
+    def circuit_open_remaining(self, purpose=None) -> float:
+        """返回指定用途（如 GENERATION / SUMMARY）或默认模型熔断剩余秒数，未熔断返回 0.0。"""
+        return self._gateway.circuit_open_remaining(purpose)
+
     @property
     def _last_llm_error(self):
         return self._gateway.last_error

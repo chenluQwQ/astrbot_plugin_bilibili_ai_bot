@@ -14,6 +14,9 @@ from ..infra.host_view import HostView
 from ..video_timeline import watch_digest
 
 
+_UNWATCHED_BASES = frozenset({"metadata", "seen_only", "summary_failed"})
+
+
 class WatchVideo(HostView):
     HOST_API = frozenset({"memory_docs", "activity_logs", "_owner_last_recommended_at", "_owner_recommended_bvids", "bili_auth", "bili_comments", "bili_users", "bili_videos", "dynamic_post", "json_store", "memo_tool", "memory_writer", "outward_actions", "owner_recommend", "processed_keys", "seen_videos", "settings", "video_evaluate", "video_watch"})
 
@@ -79,15 +82,25 @@ class WatchVideo(HostView):
         analysis_info.pop("_comment_request", None)
         path.append(f"分析:{analysis_info.get('analysis_basis', 'legacy')}")
         logger.info(f"[BiliBot] {watch_round.icon} 分析：{watch_digest(video_description, 60)}")
-        # 分析完成即算“看过”；即使后续评价或互动失败，也不能在旧流水
-        # 超过 200 条后被再次当成新视频下载分析。
-        if analysis_info.get("analysis_basis") != "metadata":
+        # 分析完成即算“看过”；未取得可靠内容（metadata / summary_failed / seen_only）不标永久已看，
+        # 以便次日补看或后续重评恢复。
+        basis = analysis_info.get("analysis_basis")
+        marked_seen = False
+        if basis not in _UNWATCHED_BASES:
             await self.seen_videos.mark(bvid, analysis_info, source=watch_round.seen_source(video))
-        elif not analysis_info.get("_analysis_from_cache"):
+            marked_seen = True
+        elif basis in {"metadata", "summary_failed"} and not analysis_info.get("_analysis_from_cache"):
             self._schedule_rewatch(video, analysis_info)
         evaluation = await self.video_evaluate._evaluate_video(analysis_info, video_description)
         if not evaluation:
             logger.warning(f"[BiliBot] {watch_round.warn_prefix}评价失败，跳过互动")
+            diag = analysis_info.get("_evaluation_diagnostic") or {}
+            # 模型请求/熔断等临时故障导致未评成：撤回刚写入的已看标记并预约补看，避免永久跳过。
+            if marked_seen and diag.get("stage") == "model_request":
+                forget = getattr(self.seen_videos, "forget", None)
+                if callable(forget):
+                    await forget([bvid])
+                self._schedule_rewatch(video, analysis_info)
             self._log_failed_watch(watch_round, video, analysis_info)
             watch_round.watched_bvids.add(bvid)
             watch_round.watch_count += 1
@@ -151,7 +164,7 @@ class WatchVideo(HostView):
         entry.update(
             evaluation_status="failed",
             diagnostic=analysis_info.get("_evaluation_diagnostic", {}),
-            content_analyzed=analysis_info.get("analysis_basis") != "metadata",
+            content_analyzed=analysis_info.get("analysis_basis") not in _UNWATCHED_BASES,
             analysis_basis=analysis_info.get("analysis_basis", "legacy"),
         )
         if watch_round.policy.records_discovery:

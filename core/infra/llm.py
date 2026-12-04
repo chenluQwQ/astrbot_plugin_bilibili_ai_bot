@@ -23,7 +23,7 @@ MODE_DISABLED = "disabled"
 MODE_CLOSED = "closed"
 MODE_PROBE = "probe"
 
-_MAX_FALLBACK_PROVIDERS = 3
+_MAX_FALLBACK_PROVIDERS = 10
 _TRANSIENT_STATUS_RE = re.compile(r"\b(?:50[0-4]|52[0-9]|429|408)\b")
 _TRANSIENT_CLASS_HINTS = (
     "InternalServer", "BadGateway", "ServiceUnavailable", "GatewayTimeout",
@@ -114,6 +114,13 @@ class CircuitBreaker:
         if self.open_until <= 0:
             return CircuitState.CLOSED
         return CircuitState.OPEN if self.open_until > now else CircuitState.HALF_OPEN
+
+    def remaining_seconds(self, now=None) -> float:
+        """冷却剩余秒数；未熔断或已到探测时间返回 0.0。"""
+        now = time.monotonic() if now is None else now
+        if self.open_until <= now:
+            return 0.0
+        return max(0.0, self.open_until - now)
 
     def _limits(self):
         """失败阈值和冷却秒数；配置填坏了也不能让调用报错。"""
@@ -209,6 +216,25 @@ class LLMGateway:
         if purpose not in self._purpose_circuits:
             self._purpose_circuits[purpose] = CircuitBreaker(self._settings)
         return self._purpose_circuits[purpose]
+
+    def active_circuit(self, purpose=None):
+        """某个用途当前实际会走到的熔断器；未单独配置时跟随默认熔断器。"""
+        if not purpose:
+            return self.circuit
+        prefix = str(purpose).upper()
+        settings = self._settings()
+        provider = settings.str(f"{prefix}_PROVIDER_ID")
+        if (provider and provider.lower() != "default") or settings.str(f"{prefix}_API_KEY"):
+            return self.purpose_circuit(prefix)
+        return self.circuit
+
+    def circuit_open_remaining(self, purpose=None) -> float:
+        """该用途（或默认模型）当前若处于 OPEN 冷却态，返回剩余秒数；否则返回 0.0。"""
+        circuit = self.active_circuit(purpose)
+        threshold, _ = circuit._limits()
+        if threshold <= 0:
+            return 0.0
+        return circuit.remaining_seconds()
 
     def resolve_provider(self, provider_id=None):
         """明确指定的 → 插件配置的 → AstrBot 默认的。

@@ -18,7 +18,9 @@ from ..network import (
     cached_client, client_fingerprint, configured_proxy, openai_proxy_kwargs,
     plugin_http_session, redact_proxy_error,
 )
+from ..settings import Settings
 from ..video_diagnostics import exception_detail, exception_status_code, safe_detail, set_call_diagnostic
+from .llm import CircuitBreaker, _is_transient_provider_error
 from .text import normalize_openai_base_url
 
 
@@ -39,6 +41,7 @@ _UNSUPPORTED_HINTS = (
 _ASTRBOT_PART_REJECTIONS = (
     "invalid image file",
     "data uri mime=",
+    "not a valid image",
     "'audio_url'",
 )
 # 只有「内容/消息结构被拒」才算能力问题，否则普通参数报错会把整个阶段误拉黑。
@@ -112,11 +115,13 @@ def _has_media(content_parts):
     )
 
 
-def classify_vision_rejection(exc):
+def classify_vision_rejection(exc, _depth=0):
     """把视觉调用的失败归成 unsupported / unavailable / too_large / other。
 
     只做字符串与状态码判断，不发探针请求；目的是让调用方决定「跳过阶段」还是「换个格式再试」。
     """
+    if exc is None or _depth > 3:
+        return "other"
     status = exception_status_code(exc)
     text = str(exc or "").lower()
     if isinstance(status, int):
@@ -143,6 +148,12 @@ def classify_vision_rejection(exc):
         return "unsupported"
     if any(hint in text for hint in _UNSUPPORTED_HINTS):
         return "unsupported"
+    for attr in ("__cause__", "__context__"):
+        nested = getattr(exc, attr, None)
+        if nested is not None and nested is not exc:
+            nested_kind = classify_vision_rejection(nested, _depth + 1)
+            if nested_kind != "other":
+                return nested_kind
     return "other"
 
 
@@ -157,6 +168,20 @@ class Vision:
 
     def __init__(self, host):
         self._host = host
+        self.circuit = CircuitBreaker(self._circuit_settings)
+
+    def _circuit_settings(self):
+        settings = getattr(self._host, "settings", None)
+        if settings is not None and callable(getattr(settings, "get", None)):
+            return settings
+        return Settings(getattr(self._host, "config", None) or {})
+
+    def circuit_open_remaining(self) -> float:
+        """视觉调用熔断冷却剩余秒数；未熔断返回 0.0。"""
+        threshold, _ = self.circuit._limits()
+        if threshold <= 0:
+            return 0.0
+        return self.circuit.remaining_seconds()
 
     @property
     def config(self):
@@ -260,6 +285,11 @@ class Vision:
     async def _vision_call(self, client, model, content_parts, max_tokens=250, system_prompt=""):
         """通用视觉模型调用。``system_prompt``：看完直接写评论时带上人设。"""
         set_call_diagnostic(reason="视觉模型返回空内容", model=safe_detail(model, self.config, 100))
+        mode = await self.circuit.enter()
+        if mode is None:
+            reason = self.circuit.skip_reason or "视觉模型正在熔断冷却"
+            set_call_diagnostic(reason=reason, model=safe_detail(model, self.config, 100), stage="circuit")
+            return None
         try:
             messages = [{"role": "system", "content": system_prompt}] if system_prompt else []
             messages.append({"role": "user", "content": content_parts})
@@ -270,12 +300,23 @@ class Vision:
             )
             # 推理模型和一些中转会给 content=None，当成空回复而不是调用出错。
             text = (resp.choices[0].message.content or "").strip() if resp.choices else ""
+            if text:
+                await self.circuit.success(mode)
+            else:
+                await self.circuit.abandon(mode)
             return text or None
+        except asyncio.CancelledError:
+            await self.circuit.abandon(mode)
+            raise
         except Exception as e:
             reject = classify_vision_rejection(e)
             reason = exception_detail(e, self.config)
             set_call_diagnostic(reason=reason, model=safe_detail(model, self.config, 100), rejection=reject)
             logger.error(f"[BiliBot] 视觉模型调用失败: {reason}")
+            if reject == "other" and _is_transient_provider_error(e):
+                await self.circuit.failure(mode, reason)
+            else:
+                await self.circuit.abandon(mode)
             return None
 
     async def _fetch_image_base64(self, url):
@@ -330,6 +371,11 @@ class Vision:
         set_call_diagnostic(reason="视觉提供商未配置" if not provider_id else "视觉模型返回空内容", provider=safe_detail(provider_id, self.config, 100))
         if not provider_id:
             return None
+        mode = await self.circuit.enter()
+        if mode is None:
+            reason = self.circuit.skip_reason or "视觉模型正在熔断冷却"
+            set_call_diagnostic(reason=reason, provider=safe_detail(provider_id, self.config, 100), stage="circuit")
+            return None
         watch = None
         token = None
         if _has_media(content_parts):
@@ -348,14 +394,25 @@ class Vision:
                 reject = "other" if "moderat" in why else "unsupported"
                 set_call_diagnostic(reason=reason, provider=safe_detail(provider_id, self.config, 100), rejection=reject)
                 logger.warning(f"[BiliBot] {reason}")
+                await self.circuit.abandon(mode)
                 return None
             if resp and resp.completion_text:
+                await self.circuit.success(mode)
                 return resp.completion_text.strip()
+            await self.circuit.abandon(mode)
+        except asyncio.CancelledError:
+            await self.circuit.abandon(mode)
+            raise
         except Exception as e:
             reject = classify_vision_rejection(e)
             reason = exception_detail(e, self.config)
             set_call_diagnostic(reason=reason, provider=safe_detail(provider_id, self.config, 100), rejection=reject)
             logger.warning(f"[BiliBot] AstrBot 多模态 provider 调用失败：{reason}")
+            # 只有临时故障（超时、5xx、429）才记熔断；报文形状不吃、鉴权失败这些交给上层按阶段处理。
+            if reject == "other" and _is_transient_provider_error(e):
+                await self.circuit.failure(mode, reason)
+            else:
+                await self.circuit.abandon(mode)
         finally:
             if token is not None:
                 _media_drop_watch.reset(token)

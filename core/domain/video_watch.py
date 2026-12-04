@@ -37,6 +37,8 @@ from ..video_timeline import (
 # 视频直读的报文形状。auto 会按 _AUTO_PROBE_ORDER 逐个探测，首个成功即锁定。
 _VIDEO_DIRECT_FORMATS = ("openai", "file", "qwen", "gemini")
 _AUTO_PROBE_ORDER = ("openai", "file", "qwen", "gemini")
+# 未取得可靠内容（纯元数据兜底、旧观看痕迹、字幕总结失败）的分析结果不写入持久化视频缓存。
+_NON_CACHEABLE_BASES = frozenset({"metadata", "seen_only", "summary_failed"})
 
 def inspection_intervals(duration, start=None, end=None):
     if not isinstance(duration, (int, float)) or not math.isfinite(duration) or duration <= 0:
@@ -95,8 +97,14 @@ class VideoWatch(HostView):
         item = cache.get(bvid, {})
         if not isinstance(item, dict):
             item = {}
-        # Old QQ link previews were inferred from metadata, not watched content.
-        preview_only = item.get("content_analyzed") is False or (item.get("source") == "group_share" and not item.get("content_analyzed"))
+        # Old QQ link previews or failed fallback entries are not reliable watched content.
+        basis = str(item.get("analysis_basis") or "")
+        preview_only = (
+            item.get("content_analyzed") is False
+            or basis in _NON_CACHEABLE_BASES
+            or (item.get("source") == "group_share" and not item.get("content_analyzed"))
+            or self._is_bare_title_fallback(item)
+        )
         if preview_only:
             item = {}
         text = item.get("analysis") or item.get("summary", "")
@@ -152,6 +160,18 @@ class VideoWatch(HostView):
         except (TypeError, ValueError):
             max_chars = 1
         return text if len(text) <= max_chars else text[:max_chars].rstrip() + "…"
+
+    @staticmethod
+    def _is_bare_title_fallback(item):
+        """识别历史版本总结失败时写进缓存的裸标题兜底串，命中后视为无效缓存以允许自愈重看。"""
+        if not isinstance(item, dict):
+            return False
+        text = str(item.get("analysis") or item.get("summary") or "").strip()
+        title = str(item.get("title") or "").strip()
+        if not text or not title:
+            return False
+        owner = str(item.get("owner_name") or item.get("up_name") or "未知").strip() or "未知"
+        return text in {f"视频《{title}》，UP主：{owner}", f"视频《{title}》，UP主：未知"}
 
     @staticmethod
     def _analysis_has_subtitle_mismatch(analysis):
@@ -374,7 +394,8 @@ class VideoWatch(HostView):
                     video_info["analysis_basis"] = "seen_only"
                     return "曾经看过该视频，细节已经淡忘；本次仅读取观看痕迹，没有重新分析。"
             result = await self._analyze_video_with_vision_inner(video_info)
-            if result and bvid:
+            basis = str(video_info.get("analysis_basis") or "legacy")
+            if result and bvid and basis not in _NON_CACHEABLE_BASES:
                 cache = self.memory_docs.video_memory.read({})
                 cache[bvid] = {
                     "bvid": bvid, "title": video_info.get("title", ""),
@@ -383,8 +404,8 @@ class VideoWatch(HostView):
                     "tname": video_info.get("tname", ""), "desc": video_info.get("desc", "")[:200],
                     "analysis": result, "summary": watch_digest(result, 360),
                     "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                    "analysis_basis": video_info.get("analysis_basis", "legacy"),
-                    "content_analyzed": video_info.get("analysis_basis") != "metadata",
+                    "analysis_basis": basis,
+                    "content_analyzed": True,
                     "source": "video_analysis",
                 }
                 if video_info.get("_sensitive"):
@@ -429,6 +450,8 @@ UP主：{video_info.get('up_name') or video_info.get('owner_name', '未知')}
         fallback = f"视频《{video_info.get('title', '未知')}》，UP主：{video_info.get('up_name') or video_info.get('owner_name', '未知')}"
         if not result:
             media_failure(video_info, "summary", get_call_diagnostic().get("reason") or "总结模型返回空内容，使用标题兜底", self.config)
+            if video_info.get("analysis_basis") == "subtitles":
+                video_info["analysis_basis"] = "summary_failed"
         return self._clip_media_text(result or fallback, 1600)
 
     def video_route(self):
@@ -493,6 +516,11 @@ UP主：{video_info.get('up_name') or video_info.get('owner_name', '未知')}
             for idx, seg_path in enumerate(segments):
                 if self._video_vision_dead_reason(vision_key):
                     logger.warning(f"[BiliBot] 📹 视觉模型不可用，跳过剩余 {len(segments) - idx} 段")
+                    break
+                vision_open = getattr(self.vision, "circuit_open_remaining", None)
+                remaining = float(vision_open() or 0.0) if callable(vision_open) else 0.0
+                if remaining > 0:
+                    logger.warning(f"[BiliBot] 📹 视觉模型熔断冷却中（约 {max(1, int(remaining))} 秒），跳过剩余 {len(segments) - idx} 段")
                     break
                 # 切片失败的段会被跳过，按文件名里的序号算起点，不按列表位置。
                 match = re.search(r"_seg(\d+)\.mp4$", str(seg_path))

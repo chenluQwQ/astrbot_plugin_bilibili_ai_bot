@@ -79,28 +79,17 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {},
   "files": {
    "video_memory.json": {
     "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
+     "analysis": "看过的内容",
+     "analysis_basis": "video_media",
      "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
+     "summary": "摘要",
+     "time": "<TIME>"
     }
    }
   },
@@ -498,31 +487,10 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {},
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {
@@ -581,31 +549,10 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {},
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {
@@ -664,31 +611,10 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n标签：甲\n热门评论：\n- 梗\n\n【联网搜索补充】\n搜到的\n\n联合分析要求：热门评论反映观众的真实反应，结尾用1-2句描述评论区的氛围、观众在玩什么梗或在讨论什么。\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {},
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {
@@ -1898,34 +1824,13 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {
    "reason": "没权限",
    "rejection": "unavailable"
   },
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {
@@ -2483,34 +2388,13 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {
    "reason": "没权限",
    "rejection": "unavailable"
   },
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {
@@ -2789,31 +2673,10 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {},
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {
@@ -2893,31 +2756,10 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {},
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {
@@ -3098,34 +2940,13 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {
    "reason": "没权限",
    "rejection": "unavailable"
   },
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {
@@ -4408,33 +4229,12 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {
    "reason": "HTTP 403"
   },
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {
@@ -4582,31 +4382,10 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {},
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {
@@ -4657,31 +4436,10 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {},
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {
@@ -4742,31 +4500,10 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {},
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {
@@ -5113,31 +4850,10 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {},
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {
@@ -5953,31 +5669,10 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {},
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {
@@ -6028,31 +5723,10 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {},
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "视频《标题》，UP主：UP",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "视频《标题》，UP主：UP",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {
@@ -6315,31 +5989,10 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {},
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {
@@ -6505,31 +6158,10 @@
     "summary",
     "根据提供的材料写可供之后回忆的视频内容摘要（350～500字以内）。先说具体讲了什么，再按内容顺序提炼2～4个具体观点、事件或操作，最后保留最值得记住的细节。不要套用“视频生动有趣、适合某某人群”等空话。只使用材料支持的信息；字幕和热评分开，热评不能证明画面发生过什么。没有视频画面或可靠字幕时，开头说明“仅依据标题/简介/观众评论，尚未确认完整内容”，不得声称看完、听到金句或看到剧情。\n\n视频标题：标题\nUP主：UP\n分区：分区\n简介：简介\n\n直接输出概括内容，不要加前缀。",
     900
-   ],
-   [
-    "save",
-    "video_memory.json"
    ]
   ],
   "diagnostic": {},
-  "files": {
-   "video_memory.json": {
-    "BV1234567890": {
-     "analysis": "总结",
-     "analysis_basis": "metadata",
-     "bvid": "BV1234567890",
-     "content_analyzed": false,
-     "desc": "简介",
-     "owner_mid": "",
-     "owner_name": "UP",
-     "source": "video_analysis",
-     "summary": "总结",
-     "time": "<TIME>",
-     "title": "标题",
-     "tname": "分区"
-    }
-   }
-  },
+  "files": {},
   "info": {
    "_media_diagnostics": [
     {

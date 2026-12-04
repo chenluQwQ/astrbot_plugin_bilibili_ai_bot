@@ -18,7 +18,14 @@ TOP_LEVEL_KEYS = {
 # 2026-11-27：模型不再填 signals 那 6 格（互动类型、攻击程度、把握……），每条都要先判断「算不算攻击」，
 # 回复读着像审核员。现在只填一个可选的 feedback，signals 由程序推出来，后面记反馈候选的代码不用改。
 FEEDBACK_KEYS = {"kind", "about", "next_time"}
-FEEDBACK_KINDS = {"建议": "suggestion", "纠正": "correction", "批评": "criticism"}
+FEEDBACK_KINDS = {
+    "建议": "suggestion",
+    "纠正": "correction",
+    "批评": "criticism",
+    "suggestion": "suggestion",
+    "correction": "correction",
+    "criticism": "criticism",
+}
 FEEDBACK_CONFIDENCE = 0.8
 TOOL_REQUEST_KEYS = {"name", "query"}
 # 可选：特别有感觉时想跟主人说一句（找主人说）。不回复时也能填。
@@ -88,7 +95,8 @@ def _derive_signals(feedback: Any, delta: int) -> dict[str, Any]:
         }
     if not isinstance(feedback, dict) or set(feedback) != FEEDBACK_KEYS:
         raise ReplyProtocolError("feedback_schema_mismatch")
-    kind = FEEDBACK_KINDS.get(str(feedback.get("kind") or "").strip())
+    raw_kind = str(feedback.get("kind") or "").strip()
+    kind = FEEDBACK_KINDS.get(raw_kind) or FEEDBACK_KINDS.get(raw_kind.lower())
     if kind is None:
         raise ReplyProtocolError("invalid_feedback_kind")
     about = _short_text(feedback.get("about"), "feedback_about", 80, allow_empty=False)
