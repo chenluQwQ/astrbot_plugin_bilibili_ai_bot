@@ -13,15 +13,18 @@ _UNWATCHED_BASES = frozenset({"metadata", "seen_only", "summary_failed"})
 
 
 class WatchOnRequest(HostView):
-    HOST_API = frozenset({"memory_docs",
+    HOST_API = frozenset({"memory_docs", "activity_logs",
         "bili_videos", "json_store", "memory_writer", "seen_videos", "settings", "video_evaluate",
         "video_watch",
     })
 
     async def _watch_video_and_save_memory(
-        self, video_id, memory_source="tool_watch", *, force_rewatch=False
+        self, video_id, memory_source="tool_watch", *, force_rewatch=False, owner_recommended=False
     ):
-        """完整分析一个 BV/av 视频并写入统一视频记忆，供工具和私信共用。"""
+        """完整分析一个 BV/av 视频并写入统一视频记忆，供工具和私信共用。
+
+        ``owner_recommended``：主人叫它看的（评论区 @、B站私信分享）。看完评上分就记一条观看流水，
+        来源 ``owner_recommend``：进「今天」的日记，评价里的喜好信号也跟主动看片一样算进口味。"""
         raw_id = str(video_id or "").strip()
         if not raw_id:
             return {"ok": False, "message": "没有找到要观看的视频编号"}
@@ -169,6 +172,16 @@ class WatchOnRequest(HostView):
                         f"{memory_source}:{actual_bvid}", self.video_watch._clip_media_text(memory_text, 520), memory_type="video",
                         extra={"bvid": actual_bvid, "owner_mid": str(vi.get("owner_mid", "")), "owner_name": vi.get("owner_name", ""), "video_title": vi.get("title", ""), "tname": (evaluation or {}).get("partition") or vi.get("tname", ""), "score": score, "score_reason": score_reason, "mood": mood, "review": review, "impression": str((evaluation or {}).get("impression") or ""), "preference_signals": preference_signals, "search_keywords": search_keywords, "analysis_basis": analysis_info.get("analysis_basis", "legacy"), "content_analyzed": analysis_info.get("analysis_basis") != "metadata"},
                     )
+                if owner_recommended and evaluation and basis not in _UNWATCHED_BASES:
+                    self.activity_logs.watch.append({
+                        "time": now_str, "bvid": actual_bvid, "title": vi.get("title", ""),
+                        "up_name": vi.get("owner_name", ""), "up_mid": str(vi.get("owner_mid", "")),
+                        "score": score, "score_reason": score_reason, "mood": mood,
+                        "comment": "", "review": review, "preference_signals": preference_signals,
+                        "search_keywords": search_keywords, "actions": [], "pic": vi.get("pic", ""),
+                        "tname": (evaluation or {}).get("partition") or vi.get("tname", ""),
+                        "source": "owner_recommend", "analysis_basis": basis, "content_analyzed": True,
+                    })
                 logger.info(f"[BiliBot] ✅ 私信分享视频已看完并写入短期缓存：{actual_bvid}")
 
             link = f"https://www.bilibili.com/video/{actual_bvid}"

@@ -491,8 +491,10 @@ class PrivateReply(HostView):
         video_id = self._private_shared_video_id(turn.content)
         if not video_id:
             return reply_content
+        owner = str(self.settings.get("OWNER_MID") or "").strip()
         watch_result = await self.watch_on_request._watch_video_and_save_memory(
-            video_id, memory_source="private_share"
+            video_id, memory_source="private_share",
+            owner_recommended=bool(owner) and str(turn.message.get("sender_uid") or "") == owner,
         )
         if watch_result.get("ok"):
             turn.path.append("先看视频")
