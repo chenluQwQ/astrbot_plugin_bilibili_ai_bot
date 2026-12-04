@@ -375,7 +375,7 @@ function buildMock() {
       date: "2026-08-14", today: "2026-08-14", days: ["2026-08-14", "2026-08-13"],
       videos: [
         { time: "10:12", bvid: "BV1PREVIEW01", title: "示例视频：一分钟看懂潮汐", up_name: "示例UP", score: 8, mood: "好奇", review: "月亮拉着海水跑那段动画太直观了，原来一天两次涨潮是这么来的。看完想找潮汐表看看今天几点涨潮。", actions: ["👍点赞", "💬评论"], tname: "科普", failed: false },
-        { time: "10:20", bvid: "BV1PREVIEW02", title: "示例视频：评价失败的一条", up_name: "示例UP2", score: null, score_reason: "", mood: "", review: "", actions: [], tname: "", failed: true },
+        { time: "10:20", bvid: "BV1PREVIEW02", title: "示例视频：评价失败的一条", up_name: "示例UP2", score: null, score_reason: "", mood: "", review: "", actions: [], tname: "动画", failed: true, fail_stage: "模型请求失败", fail_reason: "模型服务连续失败后正在冷却，约 19 秒后自动探测", diagnostic: { stage: "model_request", analysis_basis: "summary_failed", model: "default-provider", elapsed_seconds: 0.12, media_errors: [{ stage: "summary", stage_label: "内容总结", reason: "模型服务连续失败后正在冷却，约 19 秒后自动探测" }], missing_fields: [] } },
       ],
       comments: [
         { time: "10:13", kind: "video", text: "月亮拉海水那段动画好直观", to_user: "", to_text: "", bvid: "BV1PREVIEW01", title: "示例视频：一分钟看懂潮汐", result: "sent", rpid: "1001", deletable: true, delete_state: "" },
@@ -2259,11 +2259,47 @@ function timelineItem(item, iconName, body, extraClass = "") {
   return `<article class="tl-item ${extraClass}"><time>${esc(item.time)}</time><span class="tl-dot">${icon(iconName)}</span><div class="tl-main">${body}</div></article>`;
 }
 
+const BASIS_LABELS = {
+  video_media: "音视频直读",
+  video_frames: "视频截帧",
+  video_mixed: "直读+截帧",
+  subtitles: "字幕总结",
+  metadata: "只有标题简介",
+  summary_failed: "字幕总结失败",
+  seen_only: "旧观看痕迹",
+};
+
+// 评价失败的视频：一行写哪一步、为什么，展开看分析依据、模型、各环节报错。
+function renderTodayVideoFailure(item) {
+  if (!item.failed) return "";
+  const diag = item.diagnostic || {};
+  const mediaErrors = Array.isArray(diag.media_errors) ? diag.media_errors : [];
+  const missingFields = Array.isArray(diag.missing_fields) ? diag.missing_fields : [];
+  const metaRows = [
+    diag.analysis_basis && `分析依据：${BASIS_LABELS[diag.analysis_basis] || diag.analysis_basis}`,
+    diag.model && `模型：${diag.model}`,
+    typeof diag.elapsed_seconds === "number" && `耗时：${diag.elapsed_seconds}s`,
+    missingFields.length && `缺少字段：${missingFields.join("、")}`,
+  ].filter(Boolean);
+  const details = metaRows.length || mediaErrors.length ? `<details class="tl-diag">
+      <summary>诊断详情</summary>
+      <div class="tl-diag-body">
+        ${metaRows.length ? `<p class="tl-diag-meta">${metaRows.map(esc).join(" · ")}</p>` : ""}
+        ${mediaErrors.length ? `<ul class="tl-diag-list">${mediaErrors.map((err) => `<li><b>${esc(err.stage_label || err.stage || "环节")}</b>：${esc(err.reason || "")}</li>`).join("")}</ul>` : ""}
+      </div>
+    </details>` : "";
+  return `<div class="tl-fail-box">
+    <div class="tl-fail-summary"><span class="tl-fail-stage">${esc(item.fail_stage || "评价失败")}</span><span class="tl-fail-reason">${esc(item.fail_reason || "这条是旧记录，没存失败原因")}</span></div>
+    ${details}
+  </div>`;
+}
+
 function renderTodayVideo(item) {
   const meta = [item.up_name, item.tname, item.mood && `心情：${item.mood}`].filter(Boolean).map(esc).join(" · ");
   return timelineItem(item, "video", `
     <div class="tl-head"><h3>看了${videoLink(item.bvid, `《${item.title || item.bvid || "未知视频"}》`)}</h3>${todayScore(item.score, item.failed)}</div>
     ${meta ? `<p class="tl-meta">${meta}</p>` : ""}
+    ${renderTodayVideoFailure(item)}
     ${item.review ? `<p class="tl-text">${esc(item.review)}</p>` : ""}
     ${item.score_reason ? `<p class="tl-meta">打分理由：${esc(item.score_reason)}</p>` : ""}
     ${(item.actions || []).length ? `<div class="tl-tags">${item.actions.map((action) => `<span>${esc(String(action).replace(/^[^\p{L}\p{N}]+/u, ""))}</span>`).join("")}</div>` : ""}`);

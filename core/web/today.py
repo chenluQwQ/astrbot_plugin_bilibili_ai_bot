@@ -17,23 +17,109 @@ from astrbot.api import logger
 from astrbot.api.web import request
 from ..app import app_of
 from ..runtime import ActionRequest, EventPriority
+from ..video_diagnostics import safe_detail
 from ._common import _failure, _response
 
 # 动作表里算「发评论」的几种：回复别人、看片时评论、QQ 工具评论
 COMMENT_ACTION_KINDS = ("comment_reply", "proactive_comment", "tool_comment")
 
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_FAIL_STAGE_LABELS = {
+    "content": "内容不足",
+    "model_request": "模型请求失败",
+    "evaluation_schema": "评价格式校验失败",
+    "evaluation_exception": "评价异常",
+}
+_MEDIA_STAGE_LABELS = {
+    "vision_config": "视觉配置",
+    "download": "视频下载",
+    "slice": "视频切片",
+    "video_model": "视频直读",
+    "frames": "视频截帧",
+    "frame_model": "截帧识别",
+    "vision": "画面分析",
+    "subtitles": "字幕获取",
+    "summary": "内容总结",
+    "audio": "音轨检测",
+    "analysis": "内容分析",
+    "media": "媒体处理",
+}
 
 
 def _clock(stamp: str) -> str:
     return str(stamp or "")[11:16]
 
 
-def _video(item: dict[str, Any]) -> dict[str, Any]:
+def _app_config(app: Any) -> Any:
+    try:
+        return app.config
+    except AttributeError:
+        return None
+
+
+def _video_diagnostic_summary(item: dict[str, Any], config: Any = None) -> dict[str, Any]:
+    raw = item.get("diagnostic")
+    detail = raw if isinstance(raw, dict) else {}
+    stage = str(detail.get("stage") or "").strip()
+    stage_label = _FAIL_STAGE_LABELS.get(stage, "评价失败" if not stage else stage)
+    reason = safe_detail(detail.get("reason"), config, limit=240)
+    media_errors_raw = detail.get("media_errors")
+    media_errors: list[dict[str, str]] = []
+    if isinstance(media_errors_raw, list):
+        for err in media_errors_raw[-4:]:
+            if not isinstance(err, dict):
+                continue
+            err_stage = str(err.get("stage") or "").strip()
+            err_reason = safe_detail(err.get("reason"), config, limit=220)
+            if not err_stage and not err_reason:
+                continue
+            media_errors.append({
+                "stage": err_stage,
+                "stage_label": _MEDIA_STAGE_LABELS.get(err_stage, err_stage),
+                "reason": err_reason,
+            })
+    model_call = detail.get("model_call") if isinstance(detail.get("model_call"), dict) else {}
+    model_name = safe_detail(model_call.get("provider") or model_call.get("model"), config, limit=100)
+    call_stage = str(model_call.get("stage") or "").strip()
+    missing_fields = [
+        str(field) for field in (detail.get("missing_fields") or [])
+        if str(field or "").strip()
+    ][:12]
+    elapsed = detail.get("elapsed_seconds")
+    elapsed_seconds = float(elapsed) if isinstance(elapsed, (int, float)) and not isinstance(elapsed, bool) else None
+    analysis_basis = str(detail.get("analysis_basis") or item.get("analysis_basis") or "").strip()
+
+    if not reason:
+        if media_errors:
+            reason = media_errors[-1]["reason"]
+        else:
+            reason = "这条是旧记录，没存失败原因"
+
+    compact = {
+        "stage": stage,
+        "stage_label": stage_label,
+        "reason": reason[:240],
+        "analysis_basis": analysis_basis,
+        "model": model_name[:100],
+        "model_stage": call_stage,
+        "elapsed_seconds": elapsed_seconds,
+        "media_errors": media_errors,
+        "missing_fields": missing_fields,
+    }
+    return {
+        "fail_stage": stage_label,
+        "fail_reason": compact["reason"],
+        "diagnostic": compact,
+    }
+
+
+def _video(item: dict[str, Any], config: Any = None) -> dict[str, Any]:
     failed = item.get("evaluation_status") == "failed"
+    bvid = str(item.get("bvid") or "")
+    diag = _video_diagnostic_summary(item, config=config) if failed else None
     return {
         "time": _clock(item.get("time")),
-        "bvid": str(item.get("bvid") or ""),
+        "bvid": bvid,
         "title": str(item.get("title") or ""),
         "up_name": str(item.get("up_name") or ""),
         "score": None if failed else item.get("score"),
@@ -42,7 +128,12 @@ def _video(item: dict[str, Any]) -> dict[str, Any]:
         "review": str(item.get("review") or ""),
         "actions": [str(action) for action in item.get("actions") or []],
         "tname": str(item.get("tname") or ""),
+        "analysis_basis": str(item.get("analysis_basis") or ""),
+        "content_analyzed": bool(item.get("content_analyzed")) if "content_analyzed" in item else (not failed),
         "failed": failed,
+        "fail_stage": diag["fail_stage"] if diag else "",
+        "fail_reason": diag["fail_reason"] if diag else "",
+        "diagnostic": diag["diagnostic"] if diag else None,
     }
 
 
@@ -231,13 +322,15 @@ async def handle_get_today(plugin: Any):
         day = str(request.query.get("date", "") or "").strip() or today
         if not _DATE.fullmatch(day):
             return _failure("日期格式应为 YYYY-MM-DD")
-        logs = app_of(plugin).activity_logs
+        app = app_of(plugin)
+        cfg = _app_config(app)
+        logs = app.activity_logs
         shown = (logs.watch, logs.reply, logs.proactive, logs.dynamic, logs.bangumi)
         return _response({
             "date": day,
             "today": today,
             "days": sorted(set().union(*(log.days() for log in shown)) | {today}, reverse=True),
-            "videos": [_video(item) for item in logs.watch.on_day(day)],
+            "videos": [_video(item, config=cfg) for item in logs.watch.on_day(day)],
             "comments": await _comments(plugin, day, logs.reply.on_day(day), logs.proactive.on_day(day)),
             "dynamics": [_dynamic(item) for item in logs.dynamic.on_day(day)],
             "bangumi": [_bangumi(item) for item in logs.bangumi.on_day(day)],

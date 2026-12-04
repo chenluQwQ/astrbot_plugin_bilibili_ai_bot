@@ -9,9 +9,11 @@ from astrbot.api import logger
 from ..infra.host_view import HostView
 from ..video_timeline import WATCH_TEXT_MAX, watch_digest
 
+_UNWATCHED_BASES = frozenset({"metadata", "seen_only", "summary_failed"})
+
 
 class WatchOnRequest(HostView):
-    HOST_API = frozenset({"memory_docs", 
+    HOST_API = frozenset({"memory_docs",
         "bili_videos", "json_store", "memory_writer", "seen_videos", "settings", "video_evaluate",
         "video_watch",
     })
@@ -121,29 +123,30 @@ class WatchOnRequest(HostView):
                 from_cache = False
 
                 now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
-                video_cache = self.memory_docs.video_memory.read({})
-                video_cache[actual_bvid] = {
-                    "bvid": actual_bvid,
-                    "title": vi.get("title", ""),
-                    "desc": str(vi.get("desc", "") or "")[:200],
-                    "owner_name": vi.get("owner_name", ""),
-                    "owner_mid": str(vi.get("owner_mid", "")),
-                    "tname": vi.get("tname", ""),
-                    "analysis": video_description,
-                    "summary": watch_digest(video_description, 220),
-                    "score": score,
-                    "score_reason": score_reason,
-                    "mood": mood,
-                    "review": review,
-                    "preference_signals": preference_signals,
-                    "search_keywords": search_keywords,
-                    "time": now_str,
-                    "source": memory_source,
-                    "analysis_basis": analysis_info.get("analysis_basis", "legacy"),
-                    "content_analyzed": analysis_info.get("analysis_basis") != "metadata",
-                }
-                self.memory_docs.video_memory.write(video_cache)
-                if analysis_info.get("analysis_basis") != "metadata":
+                basis = str(analysis_info.get("analysis_basis") or "legacy")
+                if basis not in _UNWATCHED_BASES:
+                    video_cache = self.memory_docs.video_memory.read({})
+                    video_cache[actual_bvid] = {
+                        "bvid": actual_bvid,
+                        "title": vi.get("title", ""),
+                        "desc": str(vi.get("desc", "") or "")[:200],
+                        "owner_name": vi.get("owner_name", ""),
+                        "owner_mid": str(vi.get("owner_mid", "")),
+                        "tname": vi.get("tname", ""),
+                        "analysis": video_description,
+                        "summary": watch_digest(video_description, 220),
+                        "score": score,
+                        "score_reason": score_reason,
+                        "mood": mood,
+                        "review": review,
+                        "preference_signals": preference_signals,
+                        "search_keywords": search_keywords,
+                        "time": now_str,
+                        "source": memory_source,
+                        "analysis_basis": basis,
+                        "content_analyzed": True,
+                    }
+                    self.memory_docs.video_memory.write(video_cache)
                     await self.seen_videos.mark(
                         actual_bvid, analysis_info, source=memory_source
                     )
