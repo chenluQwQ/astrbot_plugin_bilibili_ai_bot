@@ -254,29 +254,24 @@ def diary_material(data):
 
 
 def diary_prompt(kind, material, style="diary", owner_name="", now=None):
-    """日记（第一人称 / 第三人称）和写给主人的信，共用一份素材。"""
+    """日记（第一人称 / 第三人称）和写给主人的信，共用一份素材。
+
+    2026-12-05 柠弥：「别叠那么多甲」。只留不编、不写隐私、白描三条，其余交给人设和补充提示词。
+    """
     if kind == "daily":
         day = report_day(now)
-        when, span, pick = f"{day.month}月{day.day}日", "这一天", "一两件"
-        length = "不长，一两段就够"
+        when, span = f"{day.month}月{day.day}日", "这一天"
     else:
-        when, span, pick = f"这一周（{period_label('weekly', now)}）", "这一周", "两三件"
-        length = "几段就够"
+        when, span = f"这一周（{period_label('weekly', now)}）", "这一周"
     owner = str(owner_name or "").strip() or "主人"
     if style == "letter":
-        task = (
-            f"用第一人称给{owner}写一封信，说说{span}在B站的事。可以挑{pick}你还记得的，写是什么、你当时怎么想的。"
-            f"开头称呼{owner}，结尾可以署上你的名字。"
-        )
+        task = f"用第一人称给{owner}写一封信，说说{span}。"
     elif style == "diary_third":
-        task = (
-            f"用第三人称写一段{span}的事，像旁边有人在写你，称呼用你自己的名字。"
-            f"可以挑{pick}事，写你做了什么、说了什么、当时什么反应。"
-        )
+        task = f"用第三人称写{span}，称呼用你自己的名字。"
     else:
-        task = f"用第一人称写{span}的日记。可以挑{pick}你还记得的事，写是什么、你当时怎么想的。"
-    return f"""下面是你{when}在B站的记录：看了哪些视频、当时的感想，追的番，发的动态，和谁聊过。
+        task = f"用第一人称写{span}的日记。"
+    return f"""下面是你{when}在B站的记录。
 
 {material}
 
-{task}没看懂、失望、觉得无聊也可以写。视频内容不用复述。记录里没有的事不写，分数和次数可以不提。几件事可以写在一段里，不用按视频、番剧、动态分开。不写 UID、私信原文和别人的隐私。{length}，直接输出正文，不加标题。用白描写。"""
+{task}记录里没有的事不写，不写别人的隐私。用白描写，直接输出正文。"""
