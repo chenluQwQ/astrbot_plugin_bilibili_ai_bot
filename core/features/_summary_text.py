@@ -256,7 +256,7 @@ def diary_material(data):
 def diary_prompt(kind, material, style="diary", owner_name="", now=None):
     """日记（第一人称 / 第三人称）和写给主人的信，共用一份素材。
 
-    2026-12-05 柠弥：「别叠那么多甲」。只留不编、不写隐私、白描三条，其余交给人设和补充提示词。
+    2026-12-05 柠弥：「别叠那么多甲」。只留不编、不写隐私两条，其余交给人设和补充提示词；同日「不用强求白描」，白描也删了。
     """
     if kind == "daily":
         day = report_day(now)
@@ -274,4 +274,4 @@ def diary_prompt(kind, material, style="diary", owner_name="", now=None):
 
 {material}
 
-{task}记录里没有的事不写，不写别人的隐私。用白描写，直接输出正文。"""
+{task}记录里没有的事不写，不写别人的隐私。直接输出正文。"""

@@ -157,7 +157,6 @@ class WeeklySummaryTests(unittest.TestCase):
         self.assertIn("用第一人称写这一周的日记", bot.prompt)
         self.assertIn("《灯塔》", bot.prompt)
         self.assertIn("结尾的雾号很有意思", bot.prompt)
-        self.assertIn("用白描写", bot.prompt)
         self.assertNotIn("📌", bot.prompt)
         self.assertNotIn("找出2-4个", bot.prompt)
         self.assertNotIn("123456", bot.prompt)
