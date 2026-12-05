@@ -1036,7 +1036,7 @@ const OPTION_LABELS = {
   DAILY_SUMMARY_MODE: { archive: "只写进记忆", qq: "QQ 私聊发给主人", dynamic: "发成 B站动态", both: "QQ + B站动态" },
   WEEKLY_SUMMARY_MODE: { qq: "QQ 私聊发给主人", dynamic: "发成 B站动态", both: "QQ + B站动态" },
   DAILY_SUMMARY_STYLE: { diary: "日记（第一人称）", diary_third: "日记（第三人称）", letter: "写给主人的信", data: "数据" },
-  WEEKLY_SUMMARY_STYLE: { diary: "日记（第一人称）", diary_third: "日记（第三人称）", letter: "写给主人的信", data: "数据" },
+  WEEKLY_SUMMARY_STYLE: { diary: "周记（第一人称）", diary_third: "周记（第三人称）", letter: "写给主人的信", data: "数据" },
   VIDEO_VISUAL_ANALYSIS_POLICY: { when_text_insufficient: "有字幕就只读字幕", always: "每次都看视频" },
   IMAGE_GEN_BACKEND: { openai: "OpenAI 兼容接口（chat/completions）", openai_images: "OpenAI 兼容接口（images/generations）", novelai: "NovelAI" },
   WEB_SEARCH_BACKEND: { tavily: "Tavily", firecrawl: "Firecrawl", grok: "Grok", perplexity: "Perplexity", bocha: "博查", exa: "Exa", deepseek: "DeepSeek", custom: "自定义接口" },
