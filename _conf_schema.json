@@ -2055,7 +2055,7 @@
     "condition": {
       "ENABLE_WEEKLY_SUMMARY": true
     },
-    "hint": "日记（diary）：第一人称写一段 / 日记·第三人称（diary_third）：像旁人写它 / 写给主人的信（letter）：第一人称写给「主人称呼」/ 数据（data）：看了几个视频、分数、追番、动态、口味变化，程序直接列，不调模型。前三种各调一次模型。"
+    "hint": "周记（diary）：第一人称写一段 / 周记·第三人称（diary_third）：像旁人写它 / 写给主人的信（letter）：第一人称写给「主人称呼」/ 数据（data）：看了几个视频、分数、追番、动态、口味变化，程序直接列，不调模型。前三种各调一次模型。"
   },
   "WEEKLY_SUMMARY_MODE": {
     "description": "【日报与周报】周报发到哪里",

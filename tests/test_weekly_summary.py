@@ -154,7 +154,7 @@ class WeeklySummaryTests(unittest.TestCase):
         result = asyncio.run(bot.summaries._generate_weekly_summary())
         self.assertIsNotNone(result)
         # 日记版：素材是一条条事情加当时的感想，不再有 emoji 栏目模板和取舍步骤。
-        self.assertIn("用第一人称写这一周的日记", bot.prompt)
+        self.assertIn("用第一人称写这一周的周记", bot.prompt)
         self.assertIn("《灯塔》", bot.prompt)
         self.assertIn("结尾的雾号很有意思", bot.prompt)
         self.assertNotIn("📌", bot.prompt)

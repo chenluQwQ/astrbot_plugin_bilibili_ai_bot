@@ -269,7 +269,7 @@ def diary_prompt(kind, material, style="diary", owner_name="", now=None):
     elif style == "diary_third":
         task = f"用第三人称写{span}，称呼用你自己的名字。"
     else:
-        task = f"用第一人称写{span}的日记。"
+        task = f"用第一人称写{span}的{'日记' if kind == 'daily' else '周记'}。"
     return f"""下面是你{when}在B站的记录。
 
 {material}
