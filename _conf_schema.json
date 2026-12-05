@@ -1975,6 +1975,21 @@
     },
     "hint": "按服务器时区。"
   },
+  "DAILY_SUMMARY_STYLE": {
+    "description": "【日报与周报】日报写成什么样",
+    "type": "string",
+    "default": "diary",
+    "options": [
+      "diary",
+      "diary_third",
+      "letter",
+      "data"
+    ],
+    "condition": {
+      "ENABLE_DAILY_SUMMARY": true
+    },
+    "hint": "日记（diary）：第一人称写一段 / 日记·第三人称（diary_third）：像旁人写它 / 写给主人的信（letter）：第一人称写给「主人称呼」/ 数据（data）：看了几个视频、分数、追番、动态、口味变化，程序直接列，不调模型。前三种各调一次模型。"
+  },
   "DAILY_SUMMARY_MODE": {
     "description": "【日报与周报】日报发到哪里",
     "type": "string",
@@ -2012,7 +2027,7 @@
   "CUSTOM_DAILY_INSTRUCTION": {
     "description": "【日报与周报】日报的补充提示词",
     "type": "text",
-    "default": "用自然、简短的口吻回顾今天在B站真正发生的事情，不虚构经历，也不泄露用户隐私。",
+    "default": "",
     "condition": {
       "ENABLE_DAILY_SUMMARY": true
     },
@@ -2026,6 +2041,21 @@
     "type": "bool",
     "default": false,
     "hint": "每周一次，在休眠时段生成本周总结：看了什么视频和番、发了什么动态、和谁聊得多。"
+  },
+  "WEEKLY_SUMMARY_STYLE": {
+    "description": "【日报与周报】周报写成什么样",
+    "type": "string",
+    "default": "diary",
+    "options": [
+      "diary",
+      "diary_third",
+      "letter",
+      "data"
+    ],
+    "condition": {
+      "ENABLE_WEEKLY_SUMMARY": true
+    },
+    "hint": "日记（diary）：第一人称写一段 / 日记·第三人称（diary_third）：像旁人写它 / 写给主人的信（letter）：第一人称写给「主人称呼」/ 数据（data）：看了几个视频、分数、追番、动态、口味变化，程序直接列，不调模型。前三种各调一次模型。"
   },
   "WEEKLY_SUMMARY_MODE": {
     "description": "【日报与周报】周报发到哪里",
