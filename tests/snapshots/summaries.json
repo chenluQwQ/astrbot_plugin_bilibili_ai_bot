@@ -91,7 +91,7 @@
   "calls": [
    [
     "model",
-    "请依据下面的真实记录，写一段自然、克制的今日B站生活小结。\n日期：<TIME>\n今日结构化摘要：\n{\"schema_version\":1,\"period\":\"<TIME>\",\"counts\":{\"videos\":2,\"bangumi\":1,\"dynamics\":1,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[]}\n\n要求：\n- 只写真实发生的事情，资料不足就少写，禁止编造。\n- 可以提到看过的视频、动态、评论区或直播里的有趣片段，但不要泄露UID、私信原文、账号凭据或其他隐私。\n- 像角色睡前随手记，<DAY>0字，不要写成运营报表。\n- 直接输出正文。\n- 用白描写。\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。\n【管理员补充提示词】用自然、简短的口吻回顾今天在B站真正发生的事情，不虚构经历，也不泄露用户隐私。",
+    "下面是你<DAY>在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一天的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     500
    ],
    [
@@ -257,7 +257,7 @@
   "calls": [
    [
     "model",
-    "请依据下面的真实记录，写一段自然、克制的今日B站生活小结。\n日期：<TIME>\n今日结构化摘要：\n{\"schema_version\":1,\"period\":\"<TIME>\",\"counts\":{\"videos\":2,\"bangumi\":1,\"dynamics\":1,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[]}\n\n要求：\n- 只写真实发生的事情，资料不足就少写，禁止编造。\n- 可以提到看过的视频、动态、评论区或直播里的有趣片段，但不要泄露UID、私信原文、账号凭据或其他隐私。\n- 像角色睡前随手记，<DAY>0字，不要写成运营报表。\n- 直接输出正文。\n- 用白描写。\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。\n【管理员补充提示词】用自然、简短的口吻回顾今天在B站真正发生的事情，不虚构经历，也不泄露用户隐私。",
+    "下面是你<DAY>在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一天的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     500
    ],
    [
@@ -420,6 +420,177 @@
      "image_path": "",
      "text": "今天看了木工，榫头很好看。",
      "time": "<TIME>"
+    }
+   ],
+   "proactive_log.json": [
+    {
+     "comment": "榫头漂亮",
+     "time": "<TIME>",
+     "title": "木工抽屉"
+    }
+   ],
+   "watch_log.json": [
+    {
+     "bvid": "BV3",
+     "evaluation_status": "failed",
+     "time": "<TIME>",
+     "title": "失败"
+    },
+    {
+     "bvid": "BV4",
+     "review": "旧",
+     "score": 10,
+     "time": "<TIME>",
+     "title": "太旧"
+    }
+   ]
+  }
+ },
+ "daily/data_qq": {
+  "calls": [
+   [
+    "qq",
+    "umo",
+    "📅 日报 | <DAY>\n━━━━━━━━━━━━\n视频1个 · 番剧1集 · 动态1条\n📺 看的视频\n看完 1 个；没看成 1 个\n分最高：《木工抽屉》，UP 工匠，9 分，榫头好看\n🎬 追番\n《番》第1集，8 分\n💬 评论和私信\n自己去评论 1 条\n📢 动态\n发了 1 条，最近一条：今天的动态",
+    []
+   ],
+   [
+    "save",
+    "daily_summary.json"
+   ]
+  ],
+  "result": [
+   "📅 日报 | <DAY>\n━━━━━━━━━━━━\n视频1个 · 番剧1集 · 动态1条\n📺 看的视频\n看完 1 个；没看成 1 个\n分最高：《木工抽屉》，UP 工匠，9 分，榫头好看\n🎬 追番\n《番》第1集，8 分\n💬 评论和私信\n自己去评论 1 条\n📢 动态\n发了 1 条，最近一条：今天的动态",
+   [
+    "QQ私信"
+   ],
+   null
+  ],
+  "sizes": {
+   "bangumi_watch_log.json": 2,
+   "daily_summary.json": 1,
+   "dynamic_log.json": 2,
+   "proactive_log.json": 1,
+   "watch_log.json": 4
+  },
+  "tails": {
+   "bangumi_watch_log.json": [
+    {
+     "comment": "好",
+     "ep_index": "1",
+     "mood": "开心",
+     "review": "好看",
+     "score": 8,
+     "time": "<TIME>",
+     "title": "番"
+    },
+    {
+     "ep_index": "2",
+     "evaluation_status": "failed",
+     "time": "<TIME>",
+     "title": "坏番"
+    }
+   ],
+   "daily_summary.json": [
+    {
+     "date": "<TIME>",
+     "delivered": [
+      "QQ私信"
+     ],
+     "image_path": "",
+     "structured": {
+      "bangumi_highlights": [
+       {
+        "review": "好看",
+        "title": "番"
+       }
+      ],
+      "comment_highlights": [
+       "榫头漂亮"
+      ],
+      "conversation_highlights": [],
+      "counts": {
+       "bangumi": 1,
+       "conversations": 0,
+       "dynamics": 1,
+       "live_events": 0,
+       "proactive_comments": 1,
+       "videos": 2
+      },
+      "dynamic_highlights": [
+       "今天的动态"
+      ],
+      "feedback": [],
+      "frequent_high_score_ups": [
+       {
+        "average_score": 9.0,
+        "count": 1,
+        "name": "工匠"
+       }
+      ],
+      "high_score_partitions": [
+       {
+        "average_score": 9.0,
+        "count": 1,
+        "name": "手工"
+       }
+      ],
+      "live_highlights": [],
+      "mood_distribution": [
+       {
+        "count": 1,
+        "mood": "开心"
+       }
+      ],
+      "period": "<TIME>",
+      "preference_evidence": [
+       {
+        "count": 1,
+        "polarity": "like",
+        "strength": 0.8,
+        "type": "theme",
+        "value": "木工"
+       }
+      ],
+      "preference_state": [],
+      "schema_version": 1,
+      "search_keywords": [],
+      "video_highlights": [
+       {
+        "bvid": "BV1",
+        "mood": "开心",
+        "partition": "手工",
+        "review": "榫头好看",
+        "score": 9.0,
+        "score_reason": "",
+        "title": "木工抽屉",
+        "up": "工匠"
+       },
+       {
+        "bvid": "BV3",
+        "mood": "",
+        "partition": "",
+        "review": "",
+        "score": 0.0,
+        "score_reason": "",
+        "title": "失败",
+        "up": ""
+       }
+      ]
+     },
+     "summary": "📅 日报 | <DAY>\n━━━━━━━━━━━━\n视频1个 · 番剧1集 · 动态1条\n📺 看的视频\n看完 1 个；没看成 1 个\n分最高：《木工抽屉》，UP 工匠，9 分，榫头好看\n🎬 追番\n《番》第1集，8 分\n💬 评论和私信\n自己去评论 1 条\n📢 动态\n发了 1 条，最近一条：今天的动态",
+     "time": "<TIME>"
+    }
+   ],
+   "dynamic_log.json": [
+    {
+     "text": "今天的动态",
+     "time": "<TIME>"
+    },
+    {
+     "text": "周报",
+     "time": "<TIME>",
+     "weekly": true
     }
    ],
    "proactive_log.json": [
@@ -649,11 +820,177 @@
    ]
   }
  },
+ "daily/diary_third": {
+  "calls": [
+   [
+    "model",
+    "下面是你<DAY>在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第三人称写这一天，称呼用你自己的名字。记录里没有的事不写，不写别人的隐私。直接输出正文。",
+    500
+   ],
+   [
+    "save",
+    "daily_summary.json"
+   ]
+  ],
+  "result": [
+   "今天看了木工，榫头很好看。",
+   [],
+   null
+  ],
+  "sizes": {
+   "bangumi_watch_log.json": 2,
+   "daily_summary.json": 1,
+   "dynamic_log.json": 2,
+   "proactive_log.json": 1,
+   "watch_log.json": 4
+  },
+  "tails": {
+   "bangumi_watch_log.json": [
+    {
+     "comment": "好",
+     "ep_index": "1",
+     "mood": "开心",
+     "review": "好看",
+     "score": 8,
+     "time": "<TIME>",
+     "title": "番"
+    },
+    {
+     "ep_index": "2",
+     "evaluation_status": "failed",
+     "time": "<TIME>",
+     "title": "坏番"
+    }
+   ],
+   "daily_summary.json": [
+    {
+     "date": "<TIME>",
+     "delivered": [],
+     "image_path": "",
+     "structured": {
+      "bangumi_highlights": [
+       {
+        "review": "好看",
+        "title": "番"
+       }
+      ],
+      "comment_highlights": [
+       "榫头漂亮"
+      ],
+      "conversation_highlights": [],
+      "counts": {
+       "bangumi": 1,
+       "conversations": 0,
+       "dynamics": 1,
+       "live_events": 0,
+       "proactive_comments": 1,
+       "videos": 2
+      },
+      "dynamic_highlights": [
+       "今天的动态"
+      ],
+      "feedback": [],
+      "frequent_high_score_ups": [
+       {
+        "average_score": 9.0,
+        "count": 1,
+        "name": "工匠"
+       }
+      ],
+      "high_score_partitions": [
+       {
+        "average_score": 9.0,
+        "count": 1,
+        "name": "手工"
+       }
+      ],
+      "live_highlights": [],
+      "mood_distribution": [
+       {
+        "count": 1,
+        "mood": "开心"
+       }
+      ],
+      "period": "<TIME>",
+      "preference_evidence": [
+       {
+        "count": 1,
+        "polarity": "like",
+        "strength": 0.8,
+        "type": "theme",
+        "value": "木工"
+       }
+      ],
+      "preference_state": [],
+      "schema_version": 1,
+      "search_keywords": [],
+      "video_highlights": [
+       {
+        "bvid": "BV1",
+        "mood": "开心",
+        "partition": "手工",
+        "review": "榫头好看",
+        "score": 9.0,
+        "score_reason": "",
+        "title": "木工抽屉",
+        "up": "工匠"
+       },
+       {
+        "bvid": "BV3",
+        "mood": "",
+        "partition": "",
+        "review": "",
+        "score": 0.0,
+        "score_reason": "",
+        "title": "失败",
+        "up": ""
+       }
+      ]
+     },
+     "summary": "今天看了木工，榫头很好看。",
+     "time": "<TIME>"
+    }
+   ],
+   "dynamic_log.json": [
+    {
+     "text": "今天的动态",
+     "time": "<TIME>"
+    },
+    {
+     "text": "周报",
+     "time": "<TIME>",
+     "weekly": true
+    }
+   ],
+   "proactive_log.json": [
+    {
+     "comment": "榫头漂亮",
+     "time": "<TIME>",
+     "title": "木工抽屉"
+    }
+   ],
+   "watch_log.json": [
+    {
+     "bvid": "BV3",
+     "evaluation_status": "failed",
+     "time": "<TIME>",
+     "title": "失败"
+    },
+    {
+     "bvid": "BV4",
+     "review": "旧",
+     "score": 10,
+     "time": "<TIME>",
+     "title": "太旧"
+    }
+   ]
+  }
+ },
  "daily/dynamic": {
   "calls": [
    [
     "model",
-    "请依据下面的真实记录，写一段自然、克制的今日B站生活小结。\n日期：<TIME>\n今日结构化摘要：\n{\"schema_version\":1,\"period\":\"<TIME>\",\"counts\":{\"videos\":2,\"bangumi\":1,\"dynamics\":1,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[]}\n\n要求：\n- 只写真实发生的事情，资料不足就少写，禁止编造。\n- 可以提到看过的视频、动态、评论区或直播里的有趣片段，但不要泄露UID、私信原文、账号凭据或其他隐私。\n- 像角色睡前随手记，<DAY>0字，不要写成运营报表。\n- 直接输出正文。\n- 用白描写。\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。\n【管理员补充提示词】用自然、简短的口吻回顾今天在B站真正发生的事情，不虚构经历，也不泄露用户隐私。",
+    "下面是你<DAY>在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一天的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     500
    ],
    [
@@ -838,7 +1175,7 @@
   "calls": [
    [
     "model",
-    "请依据下面的真实记录，写一段自然、克制的今日B站生活小结。\n日期：<TIME>\n今日结构化摘要：\n{\"schema_version\":1,\"period\":\"<TIME>\",\"counts\":{\"videos\":2,\"bangumi\":1,\"dynamics\":1,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[]}\n\n要求：\n- 只写真实发生的事情，资料不足就少写，禁止编造。\n- 可以提到看过的视频、动态、评论区或直播里的有趣片段，但不要泄露UID、私信原文、账号凭据或其他隐私。\n- 像角色睡前随手记，<DAY>0字，不要写成运营报表。\n- 直接输出正文。\n- 用白描写。\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。\n【管理员补充提示词】用自然、简短的口吻回顾今天在B站真正发生的事情，不虚构经历，也不泄露用户隐私。",
+    "下面是你<DAY>在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一天的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     500
    ],
    [
@@ -1008,7 +1345,7 @@
   "calls": [
    [
     "model",
-    "请依据下面的真实记录，写一段自然、克制的今日B站生活小结。\n日期：<TIME>\n今日结构化摘要：\n{\"schema_version\":1,\"period\":\"<TIME>\",\"counts\":{\"videos\":2,\"bangumi\":1,\"dynamics\":1,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[]}\n\n要求：\n- 只写真实发生的事情，资料不足就少写，禁止编造。\n- 可以提到看过的视频、动态、评论区或直播里的有趣片段，但不要泄露UID、私信原文、账号凭据或其他隐私。\n- 像角色睡前随手记，<DAY>0字，不要写成运营报表。\n- 直接输出正文。\n- 用白描写。\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。\n【管理员补充提示词】用自然、简短的口吻回顾今天在B站真正发生的事情，不虚构经历，也不泄露用户隐私。",
+    "下面是你<DAY>在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一天的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     500
    ],
    [
@@ -1178,11 +1515,177 @@
    ]
   }
  },
+ "daily/letter": {
+  "calls": [
+   [
+    "model",
+    "下面是你<DAY>在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称给测试主人写一封信，说说这一天。记录里没有的事不写，不写别人的隐私。直接输出正文。",
+    500
+   ],
+   [
+    "save",
+    "daily_summary.json"
+   ]
+  ],
+  "result": [
+   "今天看了木工，榫头很好看。",
+   [],
+   null
+  ],
+  "sizes": {
+   "bangumi_watch_log.json": 2,
+   "daily_summary.json": 1,
+   "dynamic_log.json": 2,
+   "proactive_log.json": 1,
+   "watch_log.json": 4
+  },
+  "tails": {
+   "bangumi_watch_log.json": [
+    {
+     "comment": "好",
+     "ep_index": "1",
+     "mood": "开心",
+     "review": "好看",
+     "score": 8,
+     "time": "<TIME>",
+     "title": "番"
+    },
+    {
+     "ep_index": "2",
+     "evaluation_status": "failed",
+     "time": "<TIME>",
+     "title": "坏番"
+    }
+   ],
+   "daily_summary.json": [
+    {
+     "date": "<TIME>",
+     "delivered": [],
+     "image_path": "",
+     "structured": {
+      "bangumi_highlights": [
+       {
+        "review": "好看",
+        "title": "番"
+       }
+      ],
+      "comment_highlights": [
+       "榫头漂亮"
+      ],
+      "conversation_highlights": [],
+      "counts": {
+       "bangumi": 1,
+       "conversations": 0,
+       "dynamics": 1,
+       "live_events": 0,
+       "proactive_comments": 1,
+       "videos": 2
+      },
+      "dynamic_highlights": [
+       "今天的动态"
+      ],
+      "feedback": [],
+      "frequent_high_score_ups": [
+       {
+        "average_score": 9.0,
+        "count": 1,
+        "name": "工匠"
+       }
+      ],
+      "high_score_partitions": [
+       {
+        "average_score": 9.0,
+        "count": 1,
+        "name": "手工"
+       }
+      ],
+      "live_highlights": [],
+      "mood_distribution": [
+       {
+        "count": 1,
+        "mood": "开心"
+       }
+      ],
+      "period": "<TIME>",
+      "preference_evidence": [
+       {
+        "count": 1,
+        "polarity": "like",
+        "strength": 0.8,
+        "type": "theme",
+        "value": "木工"
+       }
+      ],
+      "preference_state": [],
+      "schema_version": 1,
+      "search_keywords": [],
+      "video_highlights": [
+       {
+        "bvid": "BV1",
+        "mood": "开心",
+        "partition": "手工",
+        "review": "榫头好看",
+        "score": 9.0,
+        "score_reason": "",
+        "title": "木工抽屉",
+        "up": "工匠"
+       },
+       {
+        "bvid": "BV3",
+        "mood": "",
+        "partition": "",
+        "review": "",
+        "score": 0.0,
+        "score_reason": "",
+        "title": "失败",
+        "up": ""
+       }
+      ]
+     },
+     "summary": "今天看了木工，榫头很好看。",
+     "time": "<TIME>"
+    }
+   ],
+   "dynamic_log.json": [
+    {
+     "text": "今天的动态",
+     "time": "<TIME>"
+    },
+    {
+     "text": "周报",
+     "time": "<TIME>",
+     "weekly": true
+    }
+   ],
+   "proactive_log.json": [
+    {
+     "comment": "榫头漂亮",
+     "time": "<TIME>",
+     "title": "木工抽屉"
+    }
+   ],
+   "watch_log.json": [
+    {
+     "bvid": "BV3",
+     "evaluation_status": "failed",
+     "time": "<TIME>",
+     "title": "失败"
+    },
+    {
+     "bvid": "BV4",
+     "review": "旧",
+     "score": 10,
+     "time": "<TIME>",
+     "title": "太旧"
+    }
+   ]
+  }
+ },
  "daily/model_fails": {
   "calls": [
    [
     "model",
-    "请依据下面的真实记录，写一段自然、克制的今日B站生活小结。\n日期：<TIME>\n今日结构化摘要：\n{\"schema_version\":1,\"period\":\"<TIME>\",\"counts\":{\"videos\":2,\"bangumi\":1,\"dynamics\":1,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[]}\n\n要求：\n- 只写真实发生的事情，资料不足就少写，禁止编造。\n- 可以提到看过的视频、动态、评论区或直播里的有趣片段，但不要泄露UID、私信原文、账号凭据或其他隐私。\n- 像角色睡前随手记，<DAY>0字，不要写成运营报表。\n- 直接输出正文。\n- 用白描写。\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。\n【管理员补充提示词】用自然、简短的口吻回顾今天在B站真正发生的事情，不虚构经历，也不泄露用户隐私。",
+    "下面是你<DAY>在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一天的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     500
    ],
    [
@@ -1348,7 +1851,7 @@
   "calls": [
    [
     "model",
-    "请依据下面的真实记录，写一段自然、克制的今日B站生活小结。\n日期：<TIME>\n今日结构化摘要：\n{\"schema_version\":1,\"period\":\"<TIME>\",\"counts\":{\"videos\":2,\"bangumi\":1,\"dynamics\":1,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[]}\n\n要求：\n- 只写真实发生的事情，资料不足就少写，禁止编造。\n- 可以提到看过的视频、动态、评论区或直播里的有趣片段，但不要泄露UID、私信原文、账号凭据或其他隐私。\n- 像角色睡前随手记，<DAY>0字，不要写成运营报表。\n- 直接输出正文。\n- 用白描写。\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。\n【管理员补充提示词】用自然、简短的口吻回顾今天在B站真正发生的事情，不虚构经历，也不泄露用户隐私。",
+    "下面是你<DAY>在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一天的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     500
    ]
   ],
@@ -1472,7 +1975,7 @@
   "calls": [
    [
     "model",
-    "请依据下面的真实记录，写一段自然、克制的今日B站生活小结。\n日期：<TIME>\n今日结构化摘要：\n{\"schema_version\":1,\"period\":\"<TIME>\",\"counts\":{\"videos\":2,\"bangumi\":1,\"dynamics\":1,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[]}\n\n要求：\n- 只写真实发生的事情，资料不足就少写，禁止编造。\n- 可以提到看过的视频、动态、评论区或直播里的有趣片段，但不要泄露UID、私信原文、账号凭据或其他隐私。\n- 像角色睡前随手记，<DAY>0字，不要写成运营报表。\n- 直接输出正文。\n- 用白描写。\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。\n【管理员补充提示词】用自然、简短的口吻回顾今天在B站真正发生的事情，不虚构经历，也不泄露用户隐私。",
+    "下面是你<DAY>在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一天的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     500
    ],
    [
@@ -1648,7 +2151,7 @@
   "calls": [
    [
     "model",
-    "请依据下面的真实记录，写一段自然、克制的今日B站生活小结。\n日期：<TIME>\n今日结构化摘要：\n{\"schema_version\":1,\"period\":\"<TIME>\",\"counts\":{\"videos\":2,\"bangumi\":1,\"dynamics\":1,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[]}\n\n要求：\n- 只写真实发生的事情，资料不足就少写，禁止编造。\n- 可以提到看过的视频、动态、评论区或直播里的有趣片段，但不要泄露UID、私信原文、账号凭据或其他隐私。\n- 像角色睡前随手记，<DAY>0字，不要写成运营报表。\n- 直接输出正文。\n- 用白描写。\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。\n【管理员补充提示词】用自然、简短的口吻回顾今天在B站真正发生的事情，不虚构经历，也不泄露用户隐私。",
+    "下面是你<DAY>在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一天的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     500
    ],
    [
@@ -1814,7 +2317,7 @@
   "calls": [
    [
     "model",
-    "请依据下面的真实记录，写一段自然、克制的今日B站生活小结。\n日期：<TIME>\n今日结构化摘要：\n{\"schema_version\":1,\"period\":\"<TIME>\",\"counts\":{\"videos\":2,\"bangumi\":1,\"dynamics\":1,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[]}\n\n要求：\n- 只写真实发生的事情，资料不足就少写，禁止编造。\n- 可以提到看过的视频、动态、评论区或直播里的有趣片段，但不要泄露UID、私信原文、账号凭据或其他隐私。\n- 像角色睡前随手记，<DAY>0字，不要写成运营报表。\n- 直接输出正文。\n- 用白描写。\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。\n【管理员补充提示词】用自然、简短的口吻回顾今天在B站真正发生的事情，不虚构经历，也不泄露用户隐私。",
+    "下面是你<DAY>在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一天的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     500
    ],
    [
@@ -2010,7 +2513,7 @@
   "calls": [
    [
     "model",
-    "请依据下面的真实记录，写一段自然、克制的今日B站生活小结。\n日期：<TIME>\n今日结构化摘要：\n{\"schema_version\":1,\"period\":\"<TIME>\",\"counts\":{\"videos\":2,\"bangumi\":1,\"dynamics\":1,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[]}\n\n要求：\n- 只写真实发生的事情，资料不足就少写，禁止编造。\n- 可以提到看过的视频、动态、评论区或直播里的有趣片段，但不要泄露UID、私信原文、账号凭据或其他隐私。\n- 像角色睡前随手记，<DAY>0字，不要写成运营报表。\n- 直接输出正文。\n- 用白描写。\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。\n【管理员补充提示词】用自然、简短的口吻回顾今天在B站真正发生的事情，不虚构经历，也不泄露用户隐私。",
+    "下面是你<DAY>在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一天的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     500
    ],
    [
@@ -2254,7 +2757,7 @@
   "calls": [
    [
     "model",
-    "把这周在B站看到、想到的事写成一页周记，像周末跟朋友聊这周：挑几件真有感觉的说说，失望、困惑、没看懂也可以说。不是工作汇报、片单、影评合集或获奖感言。证据已经去掉无关原始流水，请不要反推或编造被省略的内容。\n\n这周的整周证据与精简时间线：\n{\"weekly_evidence\":{\"schema_version\":1,\"period\":\"<WEEK>\",\"counts\":{\"videos\":3,\"bangumi\":1,\"dynamics\":2,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1},{\"mood\":\"无聊\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\",\"周报\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[],\"preference_changes\":[]},\"daily_timeline\":[{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"}]},{\"period\":\"<TIME>\",\"dynamic_highlights\":[\"周报\"]},{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"]}]}\n\n写之前先默默做取舍，不要输出分析过程：\n1. 找出2-4个最有具体信息的片段。每个入选片段必须有至少一个具体锚点：标题、UP、场景、真实话题或明确动作。\n2. “评分、次数、看了多少”只用于判断取舍，不能充当正文；顶部统计栏已经负责报数。\n3. “评价失败、未知、无可靠感想、没什么特别的感觉”和疑似错配字幕都不是内容依据，直接忽略。\n4. 如果某一类只有数量、没有具体内容，就不写那一节；尤其不要根据互动次数猜测关系或话题。\n5. 优先选择能形成反差、转折或连续兴趣线索的材料；不要把互不相干的标题用逗号串成片单。\n\n请严格按照以下格式输出，只保留确实有内容的板块：\n\n📅 周报 | <DAY> ~ <DAY>\n━━━━━━━━━━━━\n视频3个 · 番剧1集 · 动态2条\n\n📌 本周切片\n（必写。挑2-3件这周最记得住的事，说说是什么、你当时什么反应，连成一小段；<DAY>0字）\n\n🎢 意外与反差\n（可选。本来以为会喜欢结果失望了，或者没想到挺好看，记录里真有这种事才写；<DAY>字）\n\n🧭 兴趣坐标\n（这周老在看什么，或者最近开始好奇什么，用自己的话说；只看过一次的别说成“一直喜欢”，也不要用“偏好”“探索”“口味线索”这类词；<DAY>字）\n\n要求：\n- 每个板块标题行保持原样（📌 本周切片、🎢 意外与反差 等），内容紧跟其后；除“本周切片”外，没有证据的板块直接省略\n- 第一人称，保留当前人设的观察角度，但不要靠口癖、撒娇或连续比喻硬演人设\n- 每件事说清是什么、你当时什么反应就好；要有自己的态度，喜欢就说喜欢，无聊就说无聊，不要每件都四平八稳\n- 可以把视频、追番、动态、评论或直播写进同一个片段，不要按插件功能逐栏报到\n- 每节一小段；不要用“在……方面”“值得一提的是”“总的来说”这类报告连接词，也不要用“这个细节我记住了”“留了一会儿”“值得留下”这类说法交代自己为什么写它\n- 禁止“本周收获满满、感谢大家陪伴、未来继续努力、每一次互动都很珍贵”这类模板化总结腔\n- 禁止把顶部统计数字换一种说法逐项复述，也不要写“没什么大事”“没什么感觉”“看了不少”来凑栏目\n- 不编造记录中没有的感受、观众关系、直播事故或剧情；资料不足就少写\n- 不泄露 UID、账号凭据、私信原文或第三方隐私；不要频繁称呼主人\n- 正文总字数1<DAY>0字（不含标题和顶部统计行），宁可少而具体，不要为了够字数灌水\n- 直接输出，不要加额外的标题或前缀\n- 用白描写\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。",
+    "下面是你这一周（<DAY> ~ <DAY>）在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n- 《无聊开箱》，UP 甲，3分。当时的感想：一般\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一周的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     800
    ],
    [
@@ -2644,7 +3147,7 @@
   "calls": [
    [
     "model",
-    "把这周在B站看到、想到的事写成一页周记，像周末跟朋友聊这周：挑几件真有感觉的说说，失望、困惑、没看懂也可以说。不是工作汇报、片单、影评合集或获奖感言。证据已经去掉无关原始流水，请不要反推或编造被省略的内容。\n\n这周的整周证据与精简时间线：\n{\"weekly_evidence\":{\"schema_version\":1,\"period\":\"<WEEK>\",\"counts\":{\"videos\":3,\"bangumi\":1,\"dynamics\":2,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1},{\"mood\":\"无聊\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\",\"周报\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[],\"preference_changes\":[]},\"daily_timeline\":[{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"}]},{\"period\":\"<TIME>\",\"dynamic_highlights\":[\"周报\"]},{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"]}]}\n\n写之前先默默做取舍，不要输出分析过程：\n1. 找出2-4个最有具体信息的片段。每个入选片段必须有至少一个具体锚点：标题、UP、场景、真实话题或明确动作。\n2. “评分、次数、看了多少”只用于判断取舍，不能充当正文；顶部统计栏已经负责报数。\n3. “评价失败、未知、无可靠感想、没什么特别的感觉”和疑似错配字幕都不是内容依据，直接忽略。\n4. 如果某一类只有数量、没有具体内容，就不写那一节；尤其不要根据互动次数猜测关系或话题。\n5. 优先选择能形成反差、转折或连续兴趣线索的材料；不要把互不相干的标题用逗号串成片单。\n\n请严格按照以下格式输出，只保留确实有内容的板块：\n\n📅 周报 | <DAY> ~ <DAY>\n━━━━━━━━━━━━\n视频3个 · 番剧1集 · 动态2条\n\n📌 本周切片\n（必写。挑2-3件这周最记得住的事，说说是什么、你当时什么反应，连成一小段；<DAY>0字）\n\n🎢 意外与反差\n（可选。本来以为会喜欢结果失望了，或者没想到挺好看，记录里真有这种事才写；<DAY>字）\n\n🧭 兴趣坐标\n（这周老在看什么，或者最近开始好奇什么，用自己的话说；只看过一次的别说成“一直喜欢”，也不要用“偏好”“探索”“口味线索”这类词；<DAY>字）\n\n要求：\n- 每个板块标题行保持原样（📌 本周切片、🎢 意外与反差 等），内容紧跟其后；除“本周切片”外，没有证据的板块直接省略\n- 第一人称，保留当前人设的观察角度，但不要靠口癖、撒娇或连续比喻硬演人设\n- 每件事说清是什么、你当时什么反应就好；要有自己的态度，喜欢就说喜欢，无聊就说无聊，不要每件都四平八稳\n- 可以把视频、追番、动态、评论或直播写进同一个片段，不要按插件功能逐栏报到\n- 每节一小段；不要用“在……方面”“值得一提的是”“总的来说”这类报告连接词，也不要用“这个细节我记住了”“留了一会儿”“值得留下”这类说法交代自己为什么写它\n- 禁止“本周收获满满、感谢大家陪伴、未来继续努力、每一次互动都很珍贵”这类模板化总结腔\n- 禁止把顶部统计数字换一种说法逐项复述，也不要写“没什么大事”“没什么感觉”“看了不少”来凑栏目\n- 不编造记录中没有的感受、观众关系、直播事故或剧情；资料不足就少写\n- 不泄露 UID、账号凭据、私信原文或第三方隐私；不要频繁称呼主人\n- 正文总字数1<DAY>0字（不含标题和顶部统计行），宁可少而具体，不要为了够字数灌水\n- 直接输出，不要加额外的标题或前缀\n- 用白描写\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。",
+    "下面是你这一周（<DAY> ~ <DAY>）在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n- 《无聊开箱》，UP 甲，3分。当时的感想：一般\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一周的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     800
    ],
    [
@@ -2976,7 +3479,7 @@
   "calls": [
    [
     "model",
-    "把这周在B站看到、想到的事写成一页周记，像周末跟朋友聊这周：挑几件真有感觉的说说，失望、困惑、没看懂也可以说。不是工作汇报、片单、影评合集或获奖感言。证据已经去掉无关原始流水，请不要反推或编造被省略的内容。\n\n这周的整周证据与精简时间线：\n{\"weekly_evidence\":{\"schema_version\":1,\"period\":\"<WEEK>\",\"counts\":{\"videos\":3,\"bangumi\":1,\"dynamics\":2,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1},{\"mood\":\"无聊\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\",\"周报\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[],\"preference_changes\":[]},\"daily_timeline\":[{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"}]},{\"period\":\"<TIME>\",\"dynamic_highlights\":[\"周报\"]},{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"]}]}\n\n写之前先默默做取舍，不要输出分析过程：\n1. 找出2-4个最有具体信息的片段。每个入选片段必须有至少一个具体锚点：标题、UP、场景、真实话题或明确动作。\n2. “评分、次数、看了多少”只用于判断取舍，不能充当正文；顶部统计栏已经负责报数。\n3. “评价失败、未知、无可靠感想、没什么特别的感觉”和疑似错配字幕都不是内容依据，直接忽略。\n4. 如果某一类只有数量、没有具体内容，就不写那一节；尤其不要根据互动次数猜测关系或话题。\n5. 优先选择能形成反差、转折或连续兴趣线索的材料；不要把互不相干的标题用逗号串成片单。\n\n请严格按照以下格式输出，只保留确实有内容的板块：\n\n📅 周报 | <DAY> ~ <DAY>\n━━━━━━━━━━━━\n视频3个 · 番剧1集 · 动态2条\n\n📌 本周切片\n（必写。挑2-3件这周最记得住的事，说说是什么、你当时什么反应，连成一小段；<DAY>0字）\n\n🎢 意外与反差\n（可选。本来以为会喜欢结果失望了，或者没想到挺好看，记录里真有这种事才写；<DAY>字）\n\n🧭 兴趣坐标\n（这周老在看什么，或者最近开始好奇什么，用自己的话说；只看过一次的别说成“一直喜欢”，也不要用“偏好”“探索”“口味线索”这类词；<DAY>字）\n\n要求：\n- 每个板块标题行保持原样（📌 本周切片、🎢 意外与反差 等），内容紧跟其后；除“本周切片”外，没有证据的板块直接省略\n- 第一人称，保留当前人设的观察角度，但不要靠口癖、撒娇或连续比喻硬演人设\n- 每件事说清是什么、你当时什么反应就好；要有自己的态度，喜欢就说喜欢，无聊就说无聊，不要每件都四平八稳\n- 可以把视频、追番、动态、评论或直播写进同一个片段，不要按插件功能逐栏报到\n- 每节一小段；不要用“在……方面”“值得一提的是”“总的来说”这类报告连接词，也不要用“这个细节我记住了”“留了一会儿”“值得留下”这类说法交代自己为什么写它\n- 禁止“本周收获满满、感谢大家陪伴、未来继续努力、每一次互动都很珍贵”这类模板化总结腔\n- 禁止把顶部统计数字换一种说法逐项复述，也不要写“没什么大事”“没什么感觉”“看了不少”来凑栏目\n- 不编造记录中没有的感受、观众关系、直播事故或剧情；资料不足就少写\n- 不泄露 UID、账号凭据、私信原文或第三方隐私；不要频繁称呼主人\n- 正文总字数1<DAY>0字（不含标题和顶部统计行），宁可少而具体，不要为了够字数灌水\n- 直接输出，不要加额外的标题或前缀\n- 用白描写\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。",
+    "下面是你这一周（<DAY> ~ <DAY>）在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n- 《无聊开箱》，UP 甲，3分。当时的感想：一般\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一周的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     800
    ],
    [
@@ -3331,6 +3834,343 @@
    ]
   }
  },
+ "weekly/data_qq": {
+  "calls": [
+   [
+    "qq",
+    "umo",
+    "📅 周报 | <DAY> ~ <DAY>\n━━━━━━━━━━━━\n视频2个 · 番剧1集 · 动态1条\n📺 看的视频\n看完 2 个，平均 6.0 分；没看成 1 个\n分最高：《木工抽屉》，UP 工匠，9 分，榫头好看\n分最低：《无聊开箱》，UP 甲，3 分，一般\n🎬 追番\n《番》第1集，8 分\n💬 评论和私信\n自己去评论 1 条\n📢 动态\n发了 1 条，最近一条：今天的动态",
+    []
+   ],
+   [
+    "save",
+    "weekly_summary.json"
+   ]
+  ],
+  "result": [
+   "📅 周报 | <DAY> ~ <DAY>\n━━━━━━━━━━━━\n视频2个 · 番剧1集 · 动态1条\n📺 看的视频\n看完 2 个，平均 6.0 分；没看成 1 个\n分最高：《木工抽屉》，UP 工匠，9 分，榫头好看\n分最低：《无聊开箱》，UP 甲，3 分，一般\n🎬 追番\n《番》第1集，8 分\n💬 评论和私信\n自己去评论 1 条\n📢 动态\n发了 1 条，最近一条：今天的动态",
+   [
+    "QQ私信"
+   ],
+   null
+  ],
+  "sizes": {
+   "bangumi_watch_log.json": 2,
+   "dynamic_log.json": 2,
+   "proactive_log.json": 1,
+   "watch_log.json": 4,
+   "weekly_summary.json": 1
+  },
+  "tails": {
+   "bangumi_watch_log.json": [
+    {
+     "comment": "好",
+     "ep_index": "1",
+     "mood": "开心",
+     "review": "好看",
+     "score": 8,
+     "time": "<TIME>",
+     "title": "番"
+    },
+    {
+     "ep_index": "2",
+     "evaluation_status": "failed",
+     "time": "<TIME>",
+     "title": "坏番"
+    }
+   ],
+   "dynamic_log.json": [
+    {
+     "text": "今天的动态",
+     "time": "<TIME>"
+    },
+    {
+     "text": "周报",
+     "time": "<TIME>",
+     "weekly": true
+    }
+   ],
+   "proactive_log.json": [
+    {
+     "comment": "榫头漂亮",
+     "time": "<TIME>",
+     "title": "木工抽屉"
+    }
+   ],
+   "watch_log.json": [
+    {
+     "bvid": "BV3",
+     "evaluation_status": "failed",
+     "time": "<TIME>",
+     "title": "失败"
+    },
+    {
+     "bvid": "BV4",
+     "review": "旧",
+     "score": 10,
+     "time": "<TIME>",
+     "title": "太旧"
+    }
+   ],
+   "weekly_summary.json": [
+    {
+     "delivered": [
+      "QQ私信"
+     ],
+     "image_path": "",
+     "structured": {
+      "bangumi_highlights": [
+       {
+        "review": "好看",
+        "title": "番"
+       }
+      ],
+      "comment_highlights": [
+       "榫头漂亮"
+      ],
+      "conversation_highlights": [],
+      "counts": {
+       "bangumi": 1,
+       "conversations": 0,
+       "dynamics": 2,
+       "live_events": 0,
+       "proactive_comments": 1,
+       "videos": 3
+      },
+      "daily_summaries": [
+       {
+        "bangumi_highlights": [],
+        "comment_highlights": [],
+        "conversation_highlights": [],
+        "counts": {
+         "bangumi": 0,
+         "conversations": 0,
+         "dynamics": 0,
+         "live_events": 0,
+         "proactive_comments": 0,
+         "videos": 1
+        },
+        "dynamic_highlights": [],
+        "feedback": [],
+        "frequent_high_score_ups": [],
+        "high_score_partitions": [],
+        "live_highlights": [],
+        "mood_distribution": [
+         {
+          "count": 1,
+          "mood": "无聊"
+         }
+        ],
+        "period": "<TIME>",
+        "preference_evidence": [],
+        "preference_state": [],
+        "schema_version": 1,
+        "search_keywords": [],
+        "video_highlights": [
+         {
+          "bvid": "BV2",
+          "mood": "无聊",
+          "partition": "数码",
+          "review": "一般",
+          "score": 3.0,
+          "score_reason": "",
+          "title": "无聊开箱",
+          "up": "甲"
+         }
+        ]
+       },
+       {
+        "bangumi_highlights": [],
+        "comment_highlights": [],
+        "conversation_highlights": [],
+        "counts": {
+         "bangumi": 0,
+         "conversations": 0,
+         "dynamics": 1,
+         "live_events": 0,
+         "proactive_comments": 0,
+         "videos": 0
+        },
+        "dynamic_highlights": [
+         "周报"
+        ],
+        "feedback": [],
+        "frequent_high_score_ups": [],
+        "high_score_partitions": [],
+        "live_highlights": [],
+        "mood_distribution": [],
+        "period": "<TIME>",
+        "preference_evidence": [],
+        "preference_state": [],
+        "schema_version": 1,
+        "search_keywords": [],
+        "video_highlights": []
+       },
+       {
+        "bangumi_highlights": [
+         {
+          "review": "好看",
+          "title": "番"
+         }
+        ],
+        "comment_highlights": [
+         "榫头漂亮"
+        ],
+        "conversation_highlights": [],
+        "counts": {
+         "bangumi": 1,
+         "conversations": 0,
+         "dynamics": 1,
+         "live_events": 0,
+         "proactive_comments": 1,
+         "videos": 2
+        },
+        "dynamic_highlights": [
+         "今天的动态"
+        ],
+        "feedback": [],
+        "frequent_high_score_ups": [
+         {
+          "average_score": 9.0,
+          "count": 1,
+          "name": "工匠"
+         }
+        ],
+        "high_score_partitions": [
+         {
+          "average_score": 9.0,
+          "count": 1,
+          "name": "手工"
+         }
+        ],
+        "live_highlights": [],
+        "mood_distribution": [
+         {
+          "count": 1,
+          "mood": "开心"
+         }
+        ],
+        "period": "<TIME>",
+        "preference_evidence": [
+         {
+          "count": 1,
+          "polarity": "like",
+          "strength": 0.8,
+          "type": "theme",
+          "value": "木工"
+         }
+        ],
+        "preference_state": [],
+        "schema_version": 1,
+        "search_keywords": [],
+        "video_highlights": [
+         {
+          "bvid": "BV1",
+          "mood": "开心",
+          "partition": "手工",
+          "review": "榫头好看",
+          "score": 9.0,
+          "score_reason": "",
+          "title": "木工抽屉",
+          "up": "工匠"
+         },
+         {
+          "bvid": "BV3",
+          "mood": "",
+          "partition": "",
+          "review": "",
+          "score": 0.0,
+          "score_reason": "",
+          "title": "失败",
+          "up": ""
+         }
+        ]
+       }
+      ],
+      "dynamic_highlights": [
+       "今天的动态",
+       "周报"
+      ],
+      "feedback": [],
+      "frequent_high_score_ups": [
+       {
+        "average_score": 9.0,
+        "count": 1,
+        "name": "工匠"
+       }
+      ],
+      "high_score_partitions": [
+       {
+        "average_score": 9.0,
+        "count": 1,
+        "name": "手工"
+       }
+      ],
+      "live_highlights": [],
+      "mood_distribution": [
+       {
+        "count": 1,
+        "mood": "开心"
+       },
+       {
+        "count": 1,
+        "mood": "无聊"
+       }
+      ],
+      "period": "<WEEK>",
+      "preference_changes": [],
+      "preference_evidence": [
+       {
+        "count": 1,
+        "polarity": "like",
+        "strength": 0.8,
+        "type": "theme",
+        "value": "木工"
+       }
+      ],
+      "preference_state": [],
+      "schema_version": 1,
+      "search_keywords": [],
+      "video_highlights": [
+       {
+        "bvid": "BV1",
+        "mood": "开心",
+        "partition": "手工",
+        "review": "榫头好看",
+        "score": 9.0,
+        "score_reason": "",
+        "title": "木工抽屉",
+        "up": "工匠"
+       },
+       {
+        "bvid": "BV2",
+        "mood": "无聊",
+        "partition": "数码",
+        "review": "一般",
+        "score": 3.0,
+        "score_reason": "",
+        "title": "无聊开箱",
+        "up": "甲"
+       },
+       {
+        "bvid": "BV3",
+        "mood": "",
+        "partition": "",
+        "review": "",
+        "score": 0.0,
+        "score_reason": "",
+        "title": "失败",
+        "up": ""
+       }
+      ]
+     },
+     "summary": "📅 周报 | <DAY> ~ <DAY>\n━━━━━━━━━━━━\n视频2个 · 番剧1集 · 动态1条\n📺 看的视频\n看完 2 个，平均 6.0 分；没看成 1 个\n分最高：《木工抽屉》，UP 工匠，9 分，榫头好看\n分最低：《无聊开箱》，UP 甲，3 分，一般\n🎬 追番\n《番》第1集，8 分\n💬 评论和私信\n自己去评论 1 条\n📢 动态\n发了 1 条，最近一条：今天的动态",
+     "time": "<TIME>",
+     "week": "<WEEK>"
+    }
+   ]
+  }
+ },
  "weekly/deliver_image_dynamic": {
   "calls": [
    [
@@ -3534,11 +4374,343 @@
    ]
   }
  },
+ "weekly/diary_third": {
+  "calls": [
+   [
+    "model",
+    "下面是你这一周（<DAY> ~ <DAY>）在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n- 《无聊开箱》，UP 甲，3分。当时的感想：一般\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第三人称写这一周，称呼用你自己的名字。记录里没有的事不写，不写别人的隐私。直接输出正文。",
+    800
+   ],
+   [
+    "save",
+    "weekly_summary.json"
+   ]
+  ],
+  "result": [
+   "今天看了木工，榫头很好看。",
+   [],
+   null
+  ],
+  "sizes": {
+   "bangumi_watch_log.json": 2,
+   "dynamic_log.json": 2,
+   "proactive_log.json": 1,
+   "watch_log.json": 4,
+   "weekly_summary.json": 1
+  },
+  "tails": {
+   "bangumi_watch_log.json": [
+    {
+     "comment": "好",
+     "ep_index": "1",
+     "mood": "开心",
+     "review": "好看",
+     "score": 8,
+     "time": "<TIME>",
+     "title": "番"
+    },
+    {
+     "ep_index": "2",
+     "evaluation_status": "failed",
+     "time": "<TIME>",
+     "title": "坏番"
+    }
+   ],
+   "dynamic_log.json": [
+    {
+     "text": "今天的动态",
+     "time": "<TIME>"
+    },
+    {
+     "text": "周报",
+     "time": "<TIME>",
+     "weekly": true
+    }
+   ],
+   "proactive_log.json": [
+    {
+     "comment": "榫头漂亮",
+     "time": "<TIME>",
+     "title": "木工抽屉"
+    }
+   ],
+   "watch_log.json": [
+    {
+     "bvid": "BV3",
+     "evaluation_status": "failed",
+     "time": "<TIME>",
+     "title": "失败"
+    },
+    {
+     "bvid": "BV4",
+     "review": "旧",
+     "score": 10,
+     "time": "<TIME>",
+     "title": "太旧"
+    }
+   ],
+   "weekly_summary.json": [
+    {
+     "delivered": [],
+     "image_path": "",
+     "structured": {
+      "bangumi_highlights": [
+       {
+        "review": "好看",
+        "title": "番"
+       }
+      ],
+      "comment_highlights": [
+       "榫头漂亮"
+      ],
+      "conversation_highlights": [],
+      "counts": {
+       "bangumi": 1,
+       "conversations": 0,
+       "dynamics": 2,
+       "live_events": 0,
+       "proactive_comments": 1,
+       "videos": 3
+      },
+      "daily_summaries": [
+       {
+        "bangumi_highlights": [],
+        "comment_highlights": [],
+        "conversation_highlights": [],
+        "counts": {
+         "bangumi": 0,
+         "conversations": 0,
+         "dynamics": 0,
+         "live_events": 0,
+         "proactive_comments": 0,
+         "videos": 1
+        },
+        "dynamic_highlights": [],
+        "feedback": [],
+        "frequent_high_score_ups": [],
+        "high_score_partitions": [],
+        "live_highlights": [],
+        "mood_distribution": [
+         {
+          "count": 1,
+          "mood": "无聊"
+         }
+        ],
+        "period": "<TIME>",
+        "preference_evidence": [],
+        "preference_state": [],
+        "schema_version": 1,
+        "search_keywords": [],
+        "video_highlights": [
+         {
+          "bvid": "BV2",
+          "mood": "无聊",
+          "partition": "数码",
+          "review": "一般",
+          "score": 3.0,
+          "score_reason": "",
+          "title": "无聊开箱",
+          "up": "甲"
+         }
+        ]
+       },
+       {
+        "bangumi_highlights": [],
+        "comment_highlights": [],
+        "conversation_highlights": [],
+        "counts": {
+         "bangumi": 0,
+         "conversations": 0,
+         "dynamics": 1,
+         "live_events": 0,
+         "proactive_comments": 0,
+         "videos": 0
+        },
+        "dynamic_highlights": [
+         "周报"
+        ],
+        "feedback": [],
+        "frequent_high_score_ups": [],
+        "high_score_partitions": [],
+        "live_highlights": [],
+        "mood_distribution": [],
+        "period": "<TIME>",
+        "preference_evidence": [],
+        "preference_state": [],
+        "schema_version": 1,
+        "search_keywords": [],
+        "video_highlights": []
+       },
+       {
+        "bangumi_highlights": [
+         {
+          "review": "好看",
+          "title": "番"
+         }
+        ],
+        "comment_highlights": [
+         "榫头漂亮"
+        ],
+        "conversation_highlights": [],
+        "counts": {
+         "bangumi": 1,
+         "conversations": 0,
+         "dynamics": 1,
+         "live_events": 0,
+         "proactive_comments": 1,
+         "videos": 2
+        },
+        "dynamic_highlights": [
+         "今天的动态"
+        ],
+        "feedback": [],
+        "frequent_high_score_ups": [
+         {
+          "average_score": 9.0,
+          "count": 1,
+          "name": "工匠"
+         }
+        ],
+        "high_score_partitions": [
+         {
+          "average_score": 9.0,
+          "count": 1,
+          "name": "手工"
+         }
+        ],
+        "live_highlights": [],
+        "mood_distribution": [
+         {
+          "count": 1,
+          "mood": "开心"
+         }
+        ],
+        "period": "<TIME>",
+        "preference_evidence": [
+         {
+          "count": 1,
+          "polarity": "like",
+          "strength": 0.8,
+          "type": "theme",
+          "value": "木工"
+         }
+        ],
+        "preference_state": [],
+        "schema_version": 1,
+        "search_keywords": [],
+        "video_highlights": [
+         {
+          "bvid": "BV1",
+          "mood": "开心",
+          "partition": "手工",
+          "review": "榫头好看",
+          "score": 9.0,
+          "score_reason": "",
+          "title": "木工抽屉",
+          "up": "工匠"
+         },
+         {
+          "bvid": "BV3",
+          "mood": "",
+          "partition": "",
+          "review": "",
+          "score": 0.0,
+          "score_reason": "",
+          "title": "失败",
+          "up": ""
+         }
+        ]
+       }
+      ],
+      "dynamic_highlights": [
+       "今天的动态",
+       "周报"
+      ],
+      "feedback": [],
+      "frequent_high_score_ups": [
+       {
+        "average_score": 9.0,
+        "count": 1,
+        "name": "工匠"
+       }
+      ],
+      "high_score_partitions": [
+       {
+        "average_score": 9.0,
+        "count": 1,
+        "name": "手工"
+       }
+      ],
+      "live_highlights": [],
+      "mood_distribution": [
+       {
+        "count": 1,
+        "mood": "开心"
+       },
+       {
+        "count": 1,
+        "mood": "无聊"
+       }
+      ],
+      "period": "<WEEK>",
+      "preference_changes": [],
+      "preference_evidence": [
+       {
+        "count": 1,
+        "polarity": "like",
+        "strength": 0.8,
+        "type": "theme",
+        "value": "木工"
+       }
+      ],
+      "preference_state": [],
+      "schema_version": 1,
+      "search_keywords": [],
+      "video_highlights": [
+       {
+        "bvid": "BV1",
+        "mood": "开心",
+        "partition": "手工",
+        "review": "榫头好看",
+        "score": 9.0,
+        "score_reason": "",
+        "title": "木工抽屉",
+        "up": "工匠"
+       },
+       {
+        "bvid": "BV2",
+        "mood": "无聊",
+        "partition": "数码",
+        "review": "一般",
+        "score": 3.0,
+        "score_reason": "",
+        "title": "无聊开箱",
+        "up": "甲"
+       },
+       {
+        "bvid": "BV3",
+        "mood": "",
+        "partition": "",
+        "review": "",
+        "score": 0.0,
+        "score_reason": "",
+        "title": "失败",
+        "up": ""
+       }
+      ]
+     },
+     "summary": "今天看了木工，榫头很好看。",
+     "time": "<TIME>",
+     "week": "<WEEK>"
+    }
+   ]
+  }
+ },
  "weekly/dynamic": {
   "calls": [
    [
     "model",
-    "把这周在B站看到、想到的事写成一页周记，像周末跟朋友聊这周：挑几件真有感觉的说说，失望、困惑、没看懂也可以说。不是工作汇报、片单、影评合集或获奖感言。证据已经去掉无关原始流水，请不要反推或编造被省略的内容。\n\n这周的整周证据与精简时间线：\n{\"weekly_evidence\":{\"schema_version\":1,\"period\":\"<WEEK>\",\"counts\":{\"videos\":3,\"bangumi\":1,\"dynamics\":2,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1},{\"mood\":\"无聊\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\",\"周报\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[],\"preference_changes\":[]},\"daily_timeline\":[{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"}]},{\"period\":\"<TIME>\",\"dynamic_highlights\":[\"周报\"]},{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"]}]}\n\n写之前先默默做取舍，不要输出分析过程：\n1. 找出2-4个最有具体信息的片段。每个入选片段必须有至少一个具体锚点：标题、UP、场景、真实话题或明确动作。\n2. “评分、次数、看了多少”只用于判断取舍，不能充当正文；顶部统计栏已经负责报数。\n3. “评价失败、未知、无可靠感想、没什么特别的感觉”和疑似错配字幕都不是内容依据，直接忽略。\n4. 如果某一类只有数量、没有具体内容，就不写那一节；尤其不要根据互动次数猜测关系或话题。\n5. 优先选择能形成反差、转折或连续兴趣线索的材料；不要把互不相干的标题用逗号串成片单。\n\n请严格按照以下格式输出，只保留确实有内容的板块：\n\n📅 周报 | <DAY> ~ <DAY>\n━━━━━━━━━━━━\n视频3个 · 番剧1集 · 动态2条\n\n📌 本周切片\n（必写。挑2-3件这周最记得住的事，说说是什么、你当时什么反应，连成一小段；<DAY>0字）\n\n🎢 意外与反差\n（可选。本来以为会喜欢结果失望了，或者没想到挺好看，记录里真有这种事才写；<DAY>字）\n\n🧭 兴趣坐标\n（这周老在看什么，或者最近开始好奇什么，用自己的话说；只看过一次的别说成“一直喜欢”，也不要用“偏好”“探索”“口味线索”这类词；<DAY>字）\n\n要求：\n- 每个板块标题行保持原样（📌 本周切片、🎢 意外与反差 等），内容紧跟其后；除“本周切片”外，没有证据的板块直接省略\n- 第一人称，保留当前人设的观察角度，但不要靠口癖、撒娇或连续比喻硬演人设\n- 每件事说清是什么、你当时什么反应就好；要有自己的态度，喜欢就说喜欢，无聊就说无聊，不要每件都四平八稳\n- 可以把视频、追番、动态、评论或直播写进同一个片段，不要按插件功能逐栏报到\n- 每节一小段；不要用“在……方面”“值得一提的是”“总的来说”这类报告连接词，也不要用“这个细节我记住了”“留了一会儿”“值得留下”这类说法交代自己为什么写它\n- 禁止“本周收获满满、感谢大家陪伴、未来继续努力、每一次互动都很珍贵”这类模板化总结腔\n- 禁止把顶部统计数字换一种说法逐项复述，也不要写“没什么大事”“没什么感觉”“看了不少”来凑栏目\n- 不编造记录中没有的感受、观众关系、直播事故或剧情；资料不足就少写\n- 不泄露 UID、账号凭据、私信原文或第三方隐私；不要频繁称呼主人\n- 正文总字数1<DAY>0字（不含标题和顶部统计行），宁可少而具体，不要为了够字数灌水\n- 直接输出，不要加额外的标题或前缀\n- 用白描写\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。",
+    "下面是你这一周（<DAY> ~ <DAY>）在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n- 《无聊开箱》，UP 甲，3分。当时的感想：一般\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一周的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     800
    ],
    [
@@ -3889,7 +5061,7 @@
   "calls": [
    [
     "model",
-    "把这周在B站看到、想到的事写成一页周记，像周末跟朋友聊这周：挑几件真有感觉的说说，失望、困惑、没看懂也可以说。不是工作汇报、片单、影评合集或获奖感言。证据已经去掉无关原始流水，请不要反推或编造被省略的内容。\n\n这周的整周证据与精简时间线：\n{\"weekly_evidence\":{\"schema_version\":1,\"period\":\"<WEEK>\",\"counts\":{\"videos\":3,\"bangumi\":1,\"dynamics\":2,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1},{\"mood\":\"无聊\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\",\"周报\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[],\"preference_changes\":[]},\"daily_timeline\":[{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"}]},{\"period\":\"<TIME>\",\"dynamic_highlights\":[\"周报\"]},{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"]}]}\n\n写之前先默默做取舍，不要输出分析过程：\n1. 找出2-4个最有具体信息的片段。每个入选片段必须有至少一个具体锚点：标题、UP、场景、真实话题或明确动作。\n2. “评分、次数、看了多少”只用于判断取舍，不能充当正文；顶部统计栏已经负责报数。\n3. “评价失败、未知、无可靠感想、没什么特别的感觉”和疑似错配字幕都不是内容依据，直接忽略。\n4. 如果某一类只有数量、没有具体内容，就不写那一节；尤其不要根据互动次数猜测关系或话题。\n5. 优先选择能形成反差、转折或连续兴趣线索的材料；不要把互不相干的标题用逗号串成片单。\n\n请严格按照以下格式输出，只保留确实有内容的板块：\n\n📅 周报 | <DAY> ~ <DAY>\n━━━━━━━━━━━━\n视频3个 · 番剧1集 · 动态2条\n\n📌 本周切片\n（必写。挑2-3件这周最记得住的事，说说是什么、你当时什么反应，连成一小段；<DAY>0字）\n\n🎢 意外与反差\n（可选。本来以为会喜欢结果失望了，或者没想到挺好看，记录里真有这种事才写；<DAY>字）\n\n🧭 兴趣坐标\n（这周老在看什么，或者最近开始好奇什么，用自己的话说；只看过一次的别说成“一直喜欢”，也不要用“偏好”“探索”“口味线索”这类词；<DAY>字）\n\n要求：\n- 每个板块标题行保持原样（📌 本周切片、🎢 意外与反差 等），内容紧跟其后；除“本周切片”外，没有证据的板块直接省略\n- 第一人称，保留当前人设的观察角度，但不要靠口癖、撒娇或连续比喻硬演人设\n- 每件事说清是什么、你当时什么反应就好；要有自己的态度，喜欢就说喜欢，无聊就说无聊，不要每件都四平八稳\n- 可以把视频、追番、动态、评论或直播写进同一个片段，不要按插件功能逐栏报到\n- 每节一小段；不要用“在……方面”“值得一提的是”“总的来说”这类报告连接词，也不要用“这个细节我记住了”“留了一会儿”“值得留下”这类说法交代自己为什么写它\n- 禁止“本周收获满满、感谢大家陪伴、未来继续努力、每一次互动都很珍贵”这类模板化总结腔\n- 禁止把顶部统计数字换一种说法逐项复述，也不要写“没什么大事”“没什么感觉”“看了不少”来凑栏目\n- 不编造记录中没有的感受、观众关系、直播事故或剧情；资料不足就少写\n- 不泄露 UID、账号凭据、私信原文或第三方隐私；不要频繁称呼主人\n- 正文总字数1<DAY>0字（不含标题和顶部统计行），宁可少而具体，不要为了够字数灌水\n- 直接输出，不要加额外的标题或前缀\n- 用白描写\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。",
+    "下面是你这一周（<DAY> ~ <DAY>）在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n- 《无聊开箱》，UP 甲，3分。当时的感想：一般\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一周的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     800
    ],
    [
@@ -4225,7 +5397,7 @@
   "calls": [
    [
     "model",
-    "把这周在B站看到、想到的事写成一页周记，像周末跟朋友聊这周：挑几件真有感觉的说说，失望、困惑、没看懂也可以说。不是工作汇报、片单、影评合集或获奖感言。证据已经去掉无关原始流水，请不要反推或编造被省略的内容。\n\n这周的整周证据与精简时间线：\n{\"weekly_evidence\":{\"schema_version\":1,\"period\":\"<WEEK>\",\"counts\":{\"videos\":3,\"bangumi\":1,\"dynamics\":2,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1},{\"mood\":\"无聊\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\",\"周报\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[],\"preference_changes\":[]},\"daily_timeline\":[{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"}]},{\"period\":\"<TIME>\",\"dynamic_highlights\":[\"周报\"]},{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"]}]}\n\n写之前先默默做取舍，不要输出分析过程：\n1. 找出2-4个最有具体信息的片段。每个入选片段必须有至少一个具体锚点：标题、UP、场景、真实话题或明确动作。\n2. “评分、次数、看了多少”只用于判断取舍，不能充当正文；顶部统计栏已经负责报数。\n3. “评价失败、未知、无可靠感想、没什么特别的感觉”和疑似错配字幕都不是内容依据，直接忽略。\n4. 如果某一类只有数量、没有具体内容，就不写那一节；尤其不要根据互动次数猜测关系或话题。\n5. 优先选择能形成反差、转折或连续兴趣线索的材料；不要把互不相干的标题用逗号串成片单。\n\n请严格按照以下格式输出，只保留确实有内容的板块：\n\n📅 周报 | <DAY> ~ <DAY>\n━━━━━━━━━━━━\n视频3个 · 番剧1集 · 动态2条\n\n📌 本周切片\n（必写。挑2-3件这周最记得住的事，说说是什么、你当时什么反应，连成一小段；<DAY>0字）\n\n🎢 意外与反差\n（可选。本来以为会喜欢结果失望了，或者没想到挺好看，记录里真有这种事才写；<DAY>字）\n\n🧭 兴趣坐标\n（这周老在看什么，或者最近开始好奇什么，用自己的话说；只看过一次的别说成“一直喜欢”，也不要用“偏好”“探索”“口味线索”这类词；<DAY>字）\n\n要求：\n- 每个板块标题行保持原样（📌 本周切片、🎢 意外与反差 等），内容紧跟其后；除“本周切片”外，没有证据的板块直接省略\n- 第一人称，保留当前人设的观察角度，但不要靠口癖、撒娇或连续比喻硬演人设\n- 每件事说清是什么、你当时什么反应就好；要有自己的态度，喜欢就说喜欢，无聊就说无聊，不要每件都四平八稳\n- 可以把视频、追番、动态、评论或直播写进同一个片段，不要按插件功能逐栏报到\n- 每节一小段；不要用“在……方面”“值得一提的是”“总的来说”这类报告连接词，也不要用“这个细节我记住了”“留了一会儿”“值得留下”这类说法交代自己为什么写它\n- 禁止“本周收获满满、感谢大家陪伴、未来继续努力、每一次互动都很珍贵”这类模板化总结腔\n- 禁止把顶部统计数字换一种说法逐项复述，也不要写“没什么大事”“没什么感觉”“看了不少”来凑栏目\n- 不编造记录中没有的感受、观众关系、直播事故或剧情；资料不足就少写\n- 不泄露 UID、账号凭据、私信原文或第三方隐私；不要频繁称呼主人\n- 正文总字数1<DAY>0字（不含标题和顶部统计行），宁可少而具体，不要为了够字数灌水\n- 直接输出，不要加额外的标题或前缀\n- 用白描写\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。",
+    "下面是你这一周（<DAY> ~ <DAY>）在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n- 《无聊开箱》，UP 甲，3分。当时的感想：一般\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一周的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     800
    ],
    [
@@ -4561,11 +5733,343 @@
    ]
   }
  },
+ "weekly/letter": {
+  "calls": [
+   [
+    "model",
+    "下面是你这一周（<DAY> ~ <DAY>）在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n- 《无聊开箱》，UP 甲，3分。当时的感想：一般\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称给测试主人写一封信，说说这一周。记录里没有的事不写，不写别人的隐私。直接输出正文。",
+    800
+   ],
+   [
+    "save",
+    "weekly_summary.json"
+   ]
+  ],
+  "result": [
+   "今天看了木工，榫头很好看。",
+   [],
+   null
+  ],
+  "sizes": {
+   "bangumi_watch_log.json": 2,
+   "dynamic_log.json": 2,
+   "proactive_log.json": 1,
+   "watch_log.json": 4,
+   "weekly_summary.json": 1
+  },
+  "tails": {
+   "bangumi_watch_log.json": [
+    {
+     "comment": "好",
+     "ep_index": "1",
+     "mood": "开心",
+     "review": "好看",
+     "score": 8,
+     "time": "<TIME>",
+     "title": "番"
+    },
+    {
+     "ep_index": "2",
+     "evaluation_status": "failed",
+     "time": "<TIME>",
+     "title": "坏番"
+    }
+   ],
+   "dynamic_log.json": [
+    {
+     "text": "今天的动态",
+     "time": "<TIME>"
+    },
+    {
+     "text": "周报",
+     "time": "<TIME>",
+     "weekly": true
+    }
+   ],
+   "proactive_log.json": [
+    {
+     "comment": "榫头漂亮",
+     "time": "<TIME>",
+     "title": "木工抽屉"
+    }
+   ],
+   "watch_log.json": [
+    {
+     "bvid": "BV3",
+     "evaluation_status": "failed",
+     "time": "<TIME>",
+     "title": "失败"
+    },
+    {
+     "bvid": "BV4",
+     "review": "旧",
+     "score": 10,
+     "time": "<TIME>",
+     "title": "太旧"
+    }
+   ],
+   "weekly_summary.json": [
+    {
+     "delivered": [],
+     "image_path": "",
+     "structured": {
+      "bangumi_highlights": [
+       {
+        "review": "好看",
+        "title": "番"
+       }
+      ],
+      "comment_highlights": [
+       "榫头漂亮"
+      ],
+      "conversation_highlights": [],
+      "counts": {
+       "bangumi": 1,
+       "conversations": 0,
+       "dynamics": 2,
+       "live_events": 0,
+       "proactive_comments": 1,
+       "videos": 3
+      },
+      "daily_summaries": [
+       {
+        "bangumi_highlights": [],
+        "comment_highlights": [],
+        "conversation_highlights": [],
+        "counts": {
+         "bangumi": 0,
+         "conversations": 0,
+         "dynamics": 0,
+         "live_events": 0,
+         "proactive_comments": 0,
+         "videos": 1
+        },
+        "dynamic_highlights": [],
+        "feedback": [],
+        "frequent_high_score_ups": [],
+        "high_score_partitions": [],
+        "live_highlights": [],
+        "mood_distribution": [
+         {
+          "count": 1,
+          "mood": "无聊"
+         }
+        ],
+        "period": "<TIME>",
+        "preference_evidence": [],
+        "preference_state": [],
+        "schema_version": 1,
+        "search_keywords": [],
+        "video_highlights": [
+         {
+          "bvid": "BV2",
+          "mood": "无聊",
+          "partition": "数码",
+          "review": "一般",
+          "score": 3.0,
+          "score_reason": "",
+          "title": "无聊开箱",
+          "up": "甲"
+         }
+        ]
+       },
+       {
+        "bangumi_highlights": [],
+        "comment_highlights": [],
+        "conversation_highlights": [],
+        "counts": {
+         "bangumi": 0,
+         "conversations": 0,
+         "dynamics": 1,
+         "live_events": 0,
+         "proactive_comments": 0,
+         "videos": 0
+        },
+        "dynamic_highlights": [
+         "周报"
+        ],
+        "feedback": [],
+        "frequent_high_score_ups": [],
+        "high_score_partitions": [],
+        "live_highlights": [],
+        "mood_distribution": [],
+        "period": "<TIME>",
+        "preference_evidence": [],
+        "preference_state": [],
+        "schema_version": 1,
+        "search_keywords": [],
+        "video_highlights": []
+       },
+       {
+        "bangumi_highlights": [
+         {
+          "review": "好看",
+          "title": "番"
+         }
+        ],
+        "comment_highlights": [
+         "榫头漂亮"
+        ],
+        "conversation_highlights": [],
+        "counts": {
+         "bangumi": 1,
+         "conversations": 0,
+         "dynamics": 1,
+         "live_events": 0,
+         "proactive_comments": 1,
+         "videos": 2
+        },
+        "dynamic_highlights": [
+         "今天的动态"
+        ],
+        "feedback": [],
+        "frequent_high_score_ups": [
+         {
+          "average_score": 9.0,
+          "count": 1,
+          "name": "工匠"
+         }
+        ],
+        "high_score_partitions": [
+         {
+          "average_score": 9.0,
+          "count": 1,
+          "name": "手工"
+         }
+        ],
+        "live_highlights": [],
+        "mood_distribution": [
+         {
+          "count": 1,
+          "mood": "开心"
+         }
+        ],
+        "period": "<TIME>",
+        "preference_evidence": [
+         {
+          "count": 1,
+          "polarity": "like",
+          "strength": 0.8,
+          "type": "theme",
+          "value": "木工"
+         }
+        ],
+        "preference_state": [],
+        "schema_version": 1,
+        "search_keywords": [],
+        "video_highlights": [
+         {
+          "bvid": "BV1",
+          "mood": "开心",
+          "partition": "手工",
+          "review": "榫头好看",
+          "score": 9.0,
+          "score_reason": "",
+          "title": "木工抽屉",
+          "up": "工匠"
+         },
+         {
+          "bvid": "BV3",
+          "mood": "",
+          "partition": "",
+          "review": "",
+          "score": 0.0,
+          "score_reason": "",
+          "title": "失败",
+          "up": ""
+         }
+        ]
+       }
+      ],
+      "dynamic_highlights": [
+       "今天的动态",
+       "周报"
+      ],
+      "feedback": [],
+      "frequent_high_score_ups": [
+       {
+        "average_score": 9.0,
+        "count": 1,
+        "name": "工匠"
+       }
+      ],
+      "high_score_partitions": [
+       {
+        "average_score": 9.0,
+        "count": 1,
+        "name": "手工"
+       }
+      ],
+      "live_highlights": [],
+      "mood_distribution": [
+       {
+        "count": 1,
+        "mood": "开心"
+       },
+       {
+        "count": 1,
+        "mood": "无聊"
+       }
+      ],
+      "period": "<WEEK>",
+      "preference_changes": [],
+      "preference_evidence": [
+       {
+        "count": 1,
+        "polarity": "like",
+        "strength": 0.8,
+        "type": "theme",
+        "value": "木工"
+       }
+      ],
+      "preference_state": [],
+      "schema_version": 1,
+      "search_keywords": [],
+      "video_highlights": [
+       {
+        "bvid": "BV1",
+        "mood": "开心",
+        "partition": "手工",
+        "review": "榫头好看",
+        "score": 9.0,
+        "score_reason": "",
+        "title": "木工抽屉",
+        "up": "工匠"
+       },
+       {
+        "bvid": "BV2",
+        "mood": "无聊",
+        "partition": "数码",
+        "review": "一般",
+        "score": 3.0,
+        "score_reason": "",
+        "title": "无聊开箱",
+        "up": "甲"
+       },
+       {
+        "bvid": "BV3",
+        "mood": "",
+        "partition": "",
+        "review": "",
+        "score": 0.0,
+        "score_reason": "",
+        "title": "失败",
+        "up": ""
+       }
+      ]
+     },
+     "summary": "今天看了木工，榫头很好看。",
+     "time": "<TIME>",
+     "week": "<WEEK>"
+    }
+   ]
+  }
+ },
  "weekly/model_fails": {
   "calls": [
    [
     "model",
-    "把这周在B站看到、想到的事写成一页周记，像周末跟朋友聊这周：挑几件真有感觉的说说，失望、困惑、没看懂也可以说。不是工作汇报、片单、影评合集或获奖感言。证据已经去掉无关原始流水，请不要反推或编造被省略的内容。\n\n这周的整周证据与精简时间线：\n{\"weekly_evidence\":{\"schema_version\":1,\"period\":\"<WEEK>\",\"counts\":{\"videos\":3,\"bangumi\":1,\"dynamics\":2,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1},{\"mood\":\"无聊\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\",\"周报\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[],\"preference_changes\":[]},\"daily_timeline\":[{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"}]},{\"period\":\"<TIME>\",\"dynamic_highlights\":[\"周报\"]},{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"]}]}\n\n写之前先默默做取舍，不要输出分析过程：\n1. 找出2-4个最有具体信息的片段。每个入选片段必须有至少一个具体锚点：标题、UP、场景、真实话题或明确动作。\n2. “评分、次数、看了多少”只用于判断取舍，不能充当正文；顶部统计栏已经负责报数。\n3. “评价失败、未知、无可靠感想、没什么特别的感觉”和疑似错配字幕都不是内容依据，直接忽略。\n4. 如果某一类只有数量、没有具体内容，就不写那一节；尤其不要根据互动次数猜测关系或话题。\n5. 优先选择能形成反差、转折或连续兴趣线索的材料；不要把互不相干的标题用逗号串成片单。\n\n请严格按照以下格式输出，只保留确实有内容的板块：\n\n📅 周报 | <DAY> ~ <DAY>\n━━━━━━━━━━━━\n视频3个 · 番剧1集 · 动态2条\n\n📌 本周切片\n（必写。挑2-3件这周最记得住的事，说说是什么、你当时什么反应，连成一小段；<DAY>0字）\n\n🎢 意外与反差\n（可选。本来以为会喜欢结果失望了，或者没想到挺好看，记录里真有这种事才写；<DAY>字）\n\n🧭 兴趣坐标\n（这周老在看什么，或者最近开始好奇什么，用自己的话说；只看过一次的别说成“一直喜欢”，也不要用“偏好”“探索”“口味线索”这类词；<DAY>字）\n\n要求：\n- 每个板块标题行保持原样（📌 本周切片、🎢 意外与反差 等），内容紧跟其后；除“本周切片”外，没有证据的板块直接省略\n- 第一人称，保留当前人设的观察角度，但不要靠口癖、撒娇或连续比喻硬演人设\n- 每件事说清是什么、你当时什么反应就好；要有自己的态度，喜欢就说喜欢，无聊就说无聊，不要每件都四平八稳\n- 可以把视频、追番、动态、评论或直播写进同一个片段，不要按插件功能逐栏报到\n- 每节一小段；不要用“在……方面”“值得一提的是”“总的来说”这类报告连接词，也不要用“这个细节我记住了”“留了一会儿”“值得留下”这类说法交代自己为什么写它\n- 禁止“本周收获满满、感谢大家陪伴、未来继续努力、每一次互动都很珍贵”这类模板化总结腔\n- 禁止把顶部统计数字换一种说法逐项复述，也不要写“没什么大事”“没什么感觉”“看了不少”来凑栏目\n- 不编造记录中没有的感受、观众关系、直播事故或剧情；资料不足就少写\n- 不泄露 UID、账号凭据、私信原文或第三方隐私；不要频繁称呼主人\n- 正文总字数1<DAY>0字（不含标题和顶部统计行），宁可少而具体，不要为了够字数灌水\n- 直接输出，不要加额外的标题或前缀\n- 用白描写\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。",
+    "下面是你这一周（<DAY> ~ <DAY>）在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n- 《无聊开箱》，UP 甲，3分。当时的感想：一般\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一周的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     800
    ],
    [
@@ -4897,7 +6401,7 @@
   "calls": [
    [
     "model",
-    "把这周在B站看到、想到的事写成一页周记，像周末跟朋友聊这周：挑几件真有感觉的说说，失望、困惑、没看懂也可以说。不是工作汇报、片单、影评合集或获奖感言。证据已经去掉无关原始流水，请不要反推或编造被省略的内容。\n\n这周的整周证据与精简时间线：\n{\"weekly_evidence\":{\"schema_version\":1,\"period\":\"<WEEK>\",\"counts\":{\"videos\":3,\"bangumi\":1,\"dynamics\":2,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1},{\"mood\":\"无聊\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\",\"周报\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[],\"preference_changes\":[]},\"daily_timeline\":[{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"}]},{\"period\":\"<TIME>\",\"dynamic_highlights\":[\"周报\"]},{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"]}]}\n\n写之前先默默做取舍，不要输出分析过程：\n1. 找出2-4个最有具体信息的片段。每个入选片段必须有至少一个具体锚点：标题、UP、场景、真实话题或明确动作。\n2. “评分、次数、看了多少”只用于判断取舍，不能充当正文；顶部统计栏已经负责报数。\n3. “评价失败、未知、无可靠感想、没什么特别的感觉”和疑似错配字幕都不是内容依据，直接忽略。\n4. 如果某一类只有数量、没有具体内容，就不写那一节；尤其不要根据互动次数猜测关系或话题。\n5. 优先选择能形成反差、转折或连续兴趣线索的材料；不要把互不相干的标题用逗号串成片单。\n\n请严格按照以下格式输出，只保留确实有内容的板块：\n\n📅 周报 | <DAY> ~ <DAY>\n━━━━━━━━━━━━\n视频3个 · 番剧1集 · 动态2条\n\n📌 本周切片\n（必写。挑2-3件这周最记得住的事，说说是什么、你当时什么反应，连成一小段；<DAY>0字）\n\n🎢 意外与反差\n（可选。本来以为会喜欢结果失望了，或者没想到挺好看，记录里真有这种事才写；<DAY>字）\n\n🧭 兴趣坐标\n（这周老在看什么，或者最近开始好奇什么，用自己的话说；只看过一次的别说成“一直喜欢”，也不要用“偏好”“探索”“口味线索”这类词；<DAY>字）\n\n要求：\n- 每个板块标题行保持原样（📌 本周切片、🎢 意外与反差 等），内容紧跟其后；除“本周切片”外，没有证据的板块直接省略\n- 第一人称，保留当前人设的观察角度，但不要靠口癖、撒娇或连续比喻硬演人设\n- 每件事说清是什么、你当时什么反应就好；要有自己的态度，喜欢就说喜欢，无聊就说无聊，不要每件都四平八稳\n- 可以把视频、追番、动态、评论或直播写进同一个片段，不要按插件功能逐栏报到\n- 每节一小段；不要用“在……方面”“值得一提的是”“总的来说”这类报告连接词，也不要用“这个细节我记住了”“留了一会儿”“值得留下”这类说法交代自己为什么写它\n- 禁止“本周收获满满、感谢大家陪伴、未来继续努力、每一次互动都很珍贵”这类模板化总结腔\n- 禁止把顶部统计数字换一种说法逐项复述，也不要写“没什么大事”“没什么感觉”“看了不少”来凑栏目\n- 不编造记录中没有的感受、观众关系、直播事故或剧情；资料不足就少写\n- 不泄露 UID、账号凭据、私信原文或第三方隐私；不要频繁称呼主人\n- 正文总字数1<DAY>0字（不含标题和顶部统计行），宁可少而具体，不要为了够字数灌水\n- 直接输出，不要加额外的标题或前缀\n- 用白描写\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。",
+    "下面是你这一周（<DAY> ~ <DAY>）在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n- 《无聊开箱》，UP 甲，3分。当时的感想：一般\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一周的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     800
    ]
   ],
@@ -4997,7 +6501,7 @@
   "calls": [
    [
     "model",
-    "把这周在B站看到、想到的事写成一页周记，像周末跟朋友聊这周：挑几件真有感觉的说说，失望、困惑、没看懂也可以说。不是工作汇报、片单、影评合集或获奖感言。证据已经去掉无关原始流水，请不要反推或编造被省略的内容。\n\n这周的整周证据与精简时间线：\n{\"weekly_evidence\":{\"schema_version\":1,\"period\":\"<WEEK>\",\"counts\":{\"videos\":3,\"bangumi\":1,\"dynamics\":2,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1},{\"mood\":\"无聊\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\",\"周报\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[],\"preference_changes\":[]},\"daily_timeline\":[{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"}]},{\"period\":\"<TIME>\",\"dynamic_highlights\":[\"周报\"]},{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"]}]}\n\n写之前先默默做取舍，不要输出分析过程：\n1. 找出2-4个最有具体信息的片段。每个入选片段必须有至少一个具体锚点：标题、UP、场景、真实话题或明确动作。\n2. “评分、次数、看了多少”只用于判断取舍，不能充当正文；顶部统计栏已经负责报数。\n3. “评价失败、未知、无可靠感想、没什么特别的感觉”和疑似错配字幕都不是内容依据，直接忽略。\n4. 如果某一类只有数量、没有具体内容，就不写那一节；尤其不要根据互动次数猜测关系或话题。\n5. 优先选择能形成反差、转折或连续兴趣线索的材料；不要把互不相干的标题用逗号串成片单。\n\n请严格按照以下格式输出，只保留确实有内容的板块：\n\n📅 周报 | <DAY> ~ <DAY>\n━━━━━━━━━━━━\n视频3个 · 番剧1集 · 动态2条\n\n📌 本周切片\n（必写。挑2-3件这周最记得住的事，说说是什么、你当时什么反应，连成一小段；<DAY>0字）\n\n🎢 意外与反差\n（可选。本来以为会喜欢结果失望了，或者没想到挺好看，记录里真有这种事才写；<DAY>字）\n\n🧭 兴趣坐标\n（这周老在看什么，或者最近开始好奇什么，用自己的话说；只看过一次的别说成“一直喜欢”，也不要用“偏好”“探索”“口味线索”这类词；<DAY>字）\n\n要求：\n- 每个板块标题行保持原样（📌 本周切片、🎢 意外与反差 等），内容紧跟其后；除“本周切片”外，没有证据的板块直接省略\n- 第一人称，保留当前人设的观察角度，但不要靠口癖、撒娇或连续比喻硬演人设\n- 每件事说清是什么、你当时什么反应就好；要有自己的态度，喜欢就说喜欢，无聊就说无聊，不要每件都四平八稳\n- 可以把视频、追番、动态、评论或直播写进同一个片段，不要按插件功能逐栏报到\n- 每节一小段；不要用“在……方面”“值得一提的是”“总的来说”这类报告连接词，也不要用“这个细节我记住了”“留了一会儿”“值得留下”这类说法交代自己为什么写它\n- 禁止“本周收获满满、感谢大家陪伴、未来继续努力、每一次互动都很珍贵”这类模板化总结腔\n- 禁止把顶部统计数字换一种说法逐项复述，也不要写“没什么大事”“没什么感觉”“看了不少”来凑栏目\n- 不编造记录中没有的感受、观众关系、直播事故或剧情；资料不足就少写\n- 不泄露 UID、账号凭据、私信原文或第三方隐私；不要频繁称呼主人\n- 正文总字数1<DAY>0字（不含标题和顶部统计行），宁可少而具体，不要为了够字数灌水\n- 直接输出，不要加额外的标题或前缀\n- 用白描写\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。",
+    "下面是你这一周（<DAY> ~ <DAY>）在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n- 《无聊开箱》，UP 甲，3分。当时的感想：一般\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一周的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     800
    ],
    [
@@ -5339,7 +6843,7 @@
   "calls": [
    [
     "model",
-    "把这周在B站看到、想到的事写成一页周记，像周末跟朋友聊这周：挑几件真有感觉的说说，失望、困惑、没看懂也可以说。不是工作汇报、片单、影评合集或获奖感言。证据已经去掉无关原始流水，请不要反推或编造被省略的内容。\n\n这周的整周证据与精简时间线：\n{\"weekly_evidence\":{\"schema_version\":1,\"period\":\"<WEEK>\",\"counts\":{\"videos\":3,\"bangumi\":1,\"dynamics\":2,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1},{\"mood\":\"无聊\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\",\"周报\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[],\"preference_changes\":[]},\"daily_timeline\":[{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"}]},{\"period\":\"<TIME>\",\"dynamic_highlights\":[\"周报\"]},{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"]}]}\n\n写之前先默默做取舍，不要输出分析过程：\n1. 找出2-4个最有具体信息的片段。每个入选片段必须有至少一个具体锚点：标题、UP、场景、真实话题或明确动作。\n2. “评分、次数、看了多少”只用于判断取舍，不能充当正文；顶部统计栏已经负责报数。\n3. “评价失败、未知、无可靠感想、没什么特别的感觉”和疑似错配字幕都不是内容依据，直接忽略。\n4. 如果某一类只有数量、没有具体内容，就不写那一节；尤其不要根据互动次数猜测关系或话题。\n5. 优先选择能形成反差、转折或连续兴趣线索的材料；不要把互不相干的标题用逗号串成片单。\n\n请严格按照以下格式输出，只保留确实有内容的板块：\n\n📅 周报 | <DAY> ~ <DAY>\n━━━━━━━━━━━━\n视频3个 · 番剧1集 · 动态2条\n\n📌 本周切片\n（必写。挑2-3件这周最记得住的事，说说是什么、你当时什么反应，连成一小段；<DAY>0字）\n\n🎢 意外与反差\n（可选。本来以为会喜欢结果失望了，或者没想到挺好看，记录里真有这种事才写；<DAY>字）\n\n🧭 兴趣坐标\n（这周老在看什么，或者最近开始好奇什么，用自己的话说；只看过一次的别说成“一直喜欢”，也不要用“偏好”“探索”“口味线索”这类词；<DAY>字）\n\n要求：\n- 每个板块标题行保持原样（📌 本周切片、🎢 意外与反差 等），内容紧跟其后；除“本周切片”外，没有证据的板块直接省略\n- 第一人称，保留当前人设的观察角度，但不要靠口癖、撒娇或连续比喻硬演人设\n- 每件事说清是什么、你当时什么反应就好；要有自己的态度，喜欢就说喜欢，无聊就说无聊，不要每件都四平八稳\n- 可以把视频、追番、动态、评论或直播写进同一个片段，不要按插件功能逐栏报到\n- 每节一小段；不要用“在……方面”“值得一提的是”“总的来说”这类报告连接词，也不要用“这个细节我记住了”“留了一会儿”“值得留下”这类说法交代自己为什么写它\n- 禁止“本周收获满满、感谢大家陪伴、未来继续努力、每一次互动都很珍贵”这类模板化总结腔\n- 禁止把顶部统计数字换一种说法逐项复述，也不要写“没什么大事”“没什么感觉”“看了不少”来凑栏目\n- 不编造记录中没有的感受、观众关系、直播事故或剧情；资料不足就少写\n- 不泄露 UID、账号凭据、私信原文或第三方隐私；不要频繁称呼主人\n- 正文总字数1<DAY>0字（不含标题和顶部统计行），宁可少而具体，不要为了够字数灌水\n- 直接输出，不要加额外的标题或前缀\n- 用白描写\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。",
+    "下面是你这一周（<DAY> ~ <DAY>）在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n- 《无聊开箱》，UP 甲，3分。当时的感想：一般\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一周的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     800
    ],
    [
@@ -5671,7 +7175,7 @@
   "calls": [
    [
     "model",
-    "把这周在B站看到、想到的事写成一页周记，像周末跟朋友聊这周：挑几件真有感觉的说说，失望、困惑、没看懂也可以说。不是工作汇报、片单、影评合集或获奖感言。证据已经去掉无关原始流水，请不要反推或编造被省略的内容。\n\n这周的整周证据与精简时间线：\n{\"weekly_evidence\":{\"schema_version\":1,\"period\":\"<WEEK>\",\"counts\":{\"videos\":3,\"bangumi\":1,\"dynamics\":2,\"proactive_comments\":1,\"conversations\":0,\"live_events\":0},\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"high_score_partitions\":[{\"name\":\"手工\",\"count\":1,\"average_score\":9.0}],\"frequent_high_score_ups\":[{\"name\":\"工匠\",\"count\":1,\"average_score\":9.0}],\"mood_distribution\":[{\"mood\":\"开心\",\"count\":1},{\"mood\":\"无聊\",\"count\":1}],\"preference_evidence\":[{\"type\":\"theme\",\"value\":\"木工\",\"polarity\":\"like\",\"count\":1,\"strength\":0.8}],\"preference_state\":[],\"search_keywords\":[],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\",\"周报\"],\"comment_highlights\":[\"榫头漂亮\"],\"conversation_highlights\":[],\"live_highlights\":[],\"feedback\":[],\"preference_changes\":[]},\"daily_timeline\":[{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV2\",\"title\":\"无聊开箱\",\"up\":\"甲\",\"partition\":\"数码\",\"score\":3.0,\"score_reason\":\"\",\"mood\":\"无聊\",\"review\":\"一般\"}]},{\"period\":\"<TIME>\",\"dynamic_highlights\":[\"周报\"]},{\"period\":\"<TIME>\",\"video_highlights\":[{\"bvid\":\"BV1\",\"title\":\"木工抽屉\",\"up\":\"工匠\",\"partition\":\"手工\",\"score\":9.0,\"score_reason\":\"\",\"mood\":\"开心\",\"review\":\"榫头好看\"},{\"bvid\":\"BV3\",\"title\":\"失败\",\"up\":\"\",\"partition\":\"\",\"score\":0.0,\"score_reason\":\"\",\"mood\":\"\",\"review\":\"\"}],\"bangumi_highlights\":[{\"title\":\"番\",\"review\":\"好看\"}],\"dynamic_highlights\":[\"今天的动态\"],\"comment_highlights\":[\"榫头漂亮\"]}]}\n\n写之前先默默做取舍，不要输出分析过程：\n1. 找出2-4个最有具体信息的片段。每个入选片段必须有至少一个具体锚点：标题、UP、场景、真实话题或明确动作。\n2. “评分、次数、看了多少”只用于判断取舍，不能充当正文；顶部统计栏已经负责报数。\n3. “评价失败、未知、无可靠感想、没什么特别的感觉”和疑似错配字幕都不是内容依据，直接忽略。\n4. 如果某一类只有数量、没有具体内容，就不写那一节；尤其不要根据互动次数猜测关系或话题。\n5. 优先选择能形成反差、转折或连续兴趣线索的材料；不要把互不相干的标题用逗号串成片单。\n\n请严格按照以下格式输出，只保留确实有内容的板块：\n\n📅 周报 | <DAY> ~ <DAY>\n━━━━━━━━━━━━\n视频3个 · 番剧1集 · 动态2条\n\n📌 本周切片\n（必写。挑2-3件这周最记得住的事，说说是什么、你当时什么反应，连成一小段；<DAY>0字）\n\n🎢 意外与反差\n（可选。本来以为会喜欢结果失望了，或者没想到挺好看，记录里真有这种事才写；<DAY>字）\n\n🧭 兴趣坐标\n（这周老在看什么，或者最近开始好奇什么，用自己的话说；只看过一次的别说成“一直喜欢”，也不要用“偏好”“探索”“口味线索”这类词；<DAY>字）\n\n要求：\n- 每个板块标题行保持原样（📌 本周切片、🎢 意外与反差 等），内容紧跟其后；除“本周切片”外，没有证据的板块直接省略\n- 第一人称，保留当前人设的观察角度，但不要靠口癖、撒娇或连续比喻硬演人设\n- 每件事说清是什么、你当时什么反应就好；要有自己的态度，喜欢就说喜欢，无聊就说无聊，不要每件都四平八稳\n- 可以把视频、追番、动态、评论或直播写进同一个片段，不要按插件功能逐栏报到\n- 每节一小段；不要用“在……方面”“值得一提的是”“总的来说”这类报告连接词，也不要用“这个细节我记住了”“留了一会儿”“值得留下”这类说法交代自己为什么写它\n- 禁止“本周收获满满、感谢大家陪伴、未来继续努力、每一次互动都很珍贵”这类模板化总结腔\n- 禁止把顶部统计数字换一种说法逐项复述，也不要写“没什么大事”“没什么感觉”“看了不少”来凑栏目\n- 不编造记录中没有的感受、观众关系、直播事故或剧情；资料不足就少写\n- 不泄露 UID、账号凭据、私信原文或第三方隐私；不要频繁称呼主人\n- 正文总字数1<DAY>0字（不含标题和顶部统计行），宁可少而具体，不要为了够字数灌水\n- 直接输出，不要加额外的标题或前缀\n- 用白描写\n\n怎么写你自己的话：\n不复述视频讲了什么，看的人看过视频，或者能看简介。\n视频讲得好不好，可以留到打分时再说。\n没把握的事可以不写，没看清的可以不提。\n热评可以参考，不用每次都提。",
+    "下面是你这一周（<DAY> ~ <DAY>）在B站的记录。\n\n看过的视频（分数是你当时打的，满分 10）：\n- 《木工抽屉》，UP 工匠，9分。当时的感想：榫头好看\n- 《无聊开箱》，UP 甲，3分。当时的感想：一般\n追的番：\n- 《番》第1集，8分。当时的感想：好看\n你发的动态：\n- 今天的动态\n你在别人视频下面发的评论：\n- 《木工抽屉》下面：榫头漂亮\n\n用第一人称写这一周的日记。记录里没有的事不写，不写别人的隐私。直接输出正文。",
     800
    ],
    [

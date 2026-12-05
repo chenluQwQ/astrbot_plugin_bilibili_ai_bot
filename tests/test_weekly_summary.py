@@ -153,16 +153,55 @@ class WeeklySummaryTests(unittest.TestCase):
         bot.activity_digest._collect_weekly_data = bot._collect_weekly_data
         result = asyncio.run(bot.summaries._generate_weekly_summary())
         self.assertIsNotNone(result)
-        self.assertIn("找出2-4个最有具体信息的片段", bot.prompt)
-        self.assertIn("具体锚点", bot.prompt)
-        self.assertIn("📌 本周切片", bot.prompt)
-        self.assertIn("🎢 意外与反差", bot.prompt)
-        self.assertIn("不要每件都四平八稳", bot.prompt)
-        self.assertIn("怎么写你自己的话", bot.prompt)
-        self.assertNotIn("微叙事", bot.prompt)
-        self.assertIn("不能充当正文", bot.prompt)
-        self.assertIn("疑似错配字幕", bot.prompt)
+        # 日记版：素材是一条条事情加当时的感想，不再有 emoji 栏目模板和取舍步骤。
+        self.assertIn("用第一人称写这一周的日记", bot.prompt)
+        self.assertIn("《灯塔》", bot.prompt)
+        self.assertIn("结尾的雾号很有意思", bot.prompt)
+        self.assertNotIn("📌", bot.prompt)
+        self.assertNotIn("找出2-4个", bot.prompt)
         self.assertNotIn("123456", bot.prompt)
+
+    def test_data_style_lists_records_without_calling_model(self):
+        module = self.module
+
+        class Bot(module.SummaryParts):
+            models = itself
+
+            def __init__(self):
+                self.config = {"WEEKLY_SUMMARY_STYLE": "data"}
+                self.called = False
+
+            def _collect_weekly_data(self, days=7):
+                return {
+                    "videos": [
+                        {"title": "灯塔", "up_name": "某UP", "score": 8, "review": "结尾的雾号很有意思", "tname": "纪录片"},
+                        {"title": "开箱", "up_name": "乙", "score": 3, "review": "一般", "tname": "纪录片"},
+                        {"title": "坏的", "evaluation_status": "failed"},
+                    ],
+                    "bangumi": [], "dynamics": [{"text": "周报", "weekly": True}], "proactive_comments": [],
+                    "chat_count": 2, "active_users": [("123456", 2)],
+                    "chats": [{"user_id": "123456"}, {"user_id": "123456"}],
+                    "chat_highlights": ["观众说：私事"], "live_events": [],
+                }
+
+            async def _get_system_prompt(self):
+                return "测试人设"
+
+            async def _llm_call(self, prompt, **_kwargs):
+                self.called = True
+                return "不该用到"
+
+        bot = Bot()
+        bot.activity_digest._collect_weekly_data = bot._collect_weekly_data
+        result = asyncio.run(bot.summaries._generate_weekly_summary())
+        self.assertFalse(bot.called)
+        self.assertIn("看完 2 个，平均 5.5 分；没看成 1 个", result)
+        self.assertIn("分最高：《灯塔》，UP 某UP，8 分，结尾的雾号很有意思", result)
+        self.assertIn("看得多的分区：纪录片 2", result)
+        self.assertIn("回了 2 次，和 1 个人聊过", result)
+        self.assertNotIn("📢", result)  # 只有周报自己那条动态，不算
+        self.assertNotIn("123456", result)
+        self.assertNotIn("私事", result)
 
     def test_new_editorial_headings_are_parsed(self):
         summary = """📅 周报 | 08.16 ~ 08.23

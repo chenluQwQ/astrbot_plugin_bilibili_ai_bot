@@ -234,7 +234,7 @@ class SummaryImage(HostView):
     def _rounded_rect(draw, xy, radius, fill, outline=None, width=1):
         draw.rounded_rectangle(xy, radius=radius, fill=fill, outline=outline, width=width)
 
-    def _render_weekly_summary_image(self, summary, report_kind="weekly"):
+    def _render_weekly_summary_image(self, summary, report_kind="weekly", date_text=None):
         """把日/周总结渲染成固定模板 PNG。失败时返回 None，不影响文本投递。"""
         try:
             from PIL import Image, ImageDraw, ImageFilter
@@ -260,6 +260,9 @@ class SummaryImage(HostView):
             week_start = (datetime.now() - timedelta(days=7)).strftime("%m.%d")
             week_end = datetime.now().strftime("%m.%d")
             stats_line, sections = self._parse_weekly_sections(summary)
+            # 日记版是一整篇、没有栏目，放进一张卡片，不按栏目截成 8 行。
+            if len(sections) == 1:
+                max_body_lines = 40
             stats_line = self._clean_weekly_render_text(stats_line) or (
                 "今天的B站生活记录" if is_daily else "这一周的B站生活记录"
             )
@@ -270,8 +273,8 @@ class SummaryImage(HostView):
             cards = []
             for title, body in sections:
                 title = self._clean_weekly_render_text(title) or "小记"
-                if is_daily and title == "本周摘要":
-                    title = "今日小记"
+                if title == "本周摘要":
+                    title = "今日小记" if is_daily else "这周"
                 body = self._clean_weekly_render_text(body) or "这块内容有点安静。"
                 wrapped = self._wrap_weekly_text(meas, body, body_font, max_text_w)
                 if len(wrapped) > max_body_lines:
@@ -309,7 +312,7 @@ class SummaryImage(HostView):
             y = 74
             draw.text((margin, y), "BiliBot 日记" if is_daily else "BiliBot 周报", fill="#24312f", font=title_font)
             y += 72
-            date_text = week_end if is_daily else f"{week_start} - {week_end}"
+            date_text = date_text or (week_end if is_daily else f"{week_start} - {week_end}")
             draw.text((margin + 2, y), f"{date_text} · 自动生成", fill="#6f746f", font=sub_font)
 
             badge_text = "DAILY" if is_daily else "WEEKLY"
