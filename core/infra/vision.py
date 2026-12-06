@@ -115,6 +115,60 @@ def _has_media(content_parts):
     )
 
 
+def _has_video_data_uri(content_parts) -> bool:
+    """检查多模态报文是否包含 ``data:video/...`` 数据 URI。"""
+    if not isinstance(content_parts, list):
+        return False
+    for part in content_parts:
+        if not isinstance(part, dict):
+            continue
+        candidates = []
+        image_url = part.get("image_url")
+        if isinstance(image_url, dict):
+            candidates.append(image_url.get("url"))
+        video_url = part.get("video_url")
+        if isinstance(video_url, dict):
+            candidates.append(video_url.get("url"))
+        file_obj = part.get("file")
+        if isinstance(file_obj, dict):
+            candidates.append(file_obj.get("file_data"))
+        for raw in candidates:
+            if isinstance(raw, str) and raw.strip().lower().startswith("data:video/"):
+                return True
+    return False
+
+
+_NATIVE_NON_VIDEO_DATA_URI_ADAPTERS = ("googlegenai", "gemini", "anthropic")
+
+
+def _astrbot_provider_video_rejection(provider: object) -> str | None:
+    """发往 AstrBot ``llm_generate`` 前校验通道是否支持 ``data:video/*`` 直读。
+
+    仅在能够明确识别到通道不支持视频 data URI 时返回拒绝原因；通道信息缺失或属于
+    可能原样透传的 OpenAI 兼容网关时返回 ``None``，保持原有实测探测语义。
+    """
+    if provider is None:
+        return None
+    config = getattr(provider, "provider_config", None)
+    if isinstance(config, dict):
+        modalities = config.get("modalities")
+        if isinstance(modalities, list) and modalities:
+            normalized = {str(item).strip().lower() for item in modalities if str(item).strip()}
+            if "video" not in normalized:
+                return "当前 AstrBot 通道未声明 video 模态，跳过视频 data URI 直读"
+        provider_type = str(config.get("type") or "").strip().lower()
+    else:
+        provider_type = ""
+    cls_name = type(provider).__name__.lower()
+    for marker in _NATIVE_NON_VIDEO_DATA_URI_ADAPTERS:
+        if marker in provider_type or marker in cls_name:
+            return (
+                f"AstrBot 原生通道（{provider_type or type(provider).__name__}）不支持通过 "
+                "llm_generate 直接传输 video data URI，跳过直读改走截帧"
+            )
+    return None
+
+
 def classify_vision_rejection(exc, _depth=0):
     """把视觉调用的失败归成 unsupported / unavailable / too_large / other。
 
@@ -366,10 +420,35 @@ class Vision:
             logger.error(f"[BiliBot] 图片识别失败: {e}")
             return ""
 
+    def _check_astrbot_video_channel(self, provider_id, content_parts) -> str | None:
+        """发送 ``data:video/*`` 前检查目标 AstrBot 通道能力，避免必然触发 ValueError。"""
+        if not provider_id or not _has_video_data_uri(content_parts):
+            return None
+        getter = getattr(self.context, "get_provider_by_id", None)
+        if not callable(getter):
+            return None
+        try:
+            provider = getter(provider_id)
+        except Exception:
+            return None
+        return _astrbot_provider_video_rejection(provider)
+
     async def _astrbot_multimodal_generate(self, provider_id, content_parts, max_tokens=250, system_prompt=""):
         """通过 AstrBot provider 进行多模态调用。``system_prompt``：看完直接写评论时带上人设。"""
         set_call_diagnostic(reason="视觉提供商未配置" if not provider_id else "视觉模型返回空内容", provider=safe_detail(provider_id, self.config, 100))
         if not provider_id:
+            return None
+        video_precheck_reason = self._check_astrbot_video_channel(provider_id, content_parts)
+        if video_precheck_reason:
+            set_call_diagnostic(
+                reason=video_precheck_reason,
+                provider=safe_detail(provider_id, self.config, 100),
+                rejection="unsupported",
+            )
+            logger.info(
+                f"[BiliBot] 跳过不支持视频直读的 AstrBot 通道 "
+                f"{safe_detail(provider_id, self.config, 100)}：{video_precheck_reason}"
+            )
             return None
         mode = await self.circuit.enter()
         if mode is None:
