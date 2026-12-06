@@ -43,8 +43,8 @@ class Runner(HostView):
         except Exception as exc:
             logger.error(f"[BiliBot] 升级前备份数据失败（不影响运行）: {exc}")
         try:
-            # 小状态最先接：日程、心情这些下面马上就要读
-            self.states.connect(LAYERED_DB_FILE)
+            # 小状态最先接：日程、心情这些下面马上就要读（卸载到工作线程，避免启动期阻塞事件循环）
+            await asyncio.to_thread(self.states.connect, LAYERED_DB_FILE)
         except Exception as exc:
             logger.error(f"[BiliBot] 小状态接不上数据库，先照旧写 json（下次接上时会合并进去）: {exc}")
         # 日程状态和四层服务同一个 sqlite 文件、各用各的连接；打不开就只记在内存里。
@@ -66,11 +66,11 @@ class Runner(HostView):
         except Exception as exc:
             logger.error(f"[BiliBot] 去重账本接不上数据库，先照旧写 json（下次接上时会合并进去）: {exc}")
         try:
-            self.people.connect(LAYERED_DB_FILE)
+            await asyncio.to_thread(self.people.connect, LAYERED_DB_FILE)
         except Exception as exc:
             logger.error(f"[BiliBot] 好感度和画像接不上数据库，先照旧写 json（下次接上时会合并进去）: {exc}")
         try:
-            self.memory_docs.connect(LAYERED_DB_FILE)
+            await asyncio.to_thread(self.memory_docs.connect, LAYERED_DB_FILE)
         except Exception as exc:
             logger.error(f"[BiliBot] 番剧进度和视频记忆接不上数据库，先照旧写 json（下次接上时会合并进去）: {exc}")
         self.affection.reload()
@@ -281,13 +281,46 @@ class Runner(HostView):
         except Exception as e:
             logger.error(f"[BiliBot] 日终清算异常: {e}", exc_info=True)
 
+    _PROVIDER_READY_TIMEOUT = 15.0
+    _PROVIDER_READY_POLL_INTERVAL = 0.5
+
+    async def _wait_for_provider_ready(self) -> bool:
+        """等待 AstrBot ProviderManager 完成模型加载，避免凌晨重启首轮立刻报错。"""
+        models = getattr(self._host, "models", None)
+        ready_fn = getattr(models, "is_provider_ready", None)
+        if not callable(ready_fn):
+            return True
+        if ready_fn():
+            return True
+        logger.info("[BiliBot] 等待 AstrBot 模型管理器就绪后再执行首轮调度...")
+        deadline = time.monotonic() + float(self._PROVIDER_READY_TIMEOUT)
+        interval = max(0.01, float(self._PROVIDER_READY_POLL_INTERVAL))
+        while self._running and time.monotonic() < deadline:
+            await asyncio.sleep(min(interval, max(0.01, deadline - time.monotonic())))
+            if ready_fn():
+                logger.info("[BiliBot] AstrBot 模型管理器已就绪，开始主循环调度")
+                return True
+        if not ready_fn():
+            logger.warning(
+                "[BiliBot] 等待 AstrBot 模型管理器就绪超时，进入主循环并在后续轮次重试"
+            )
+            return False
+        return True
+
     async def main_loop(self):
         """走一轮主干（例行检查和定时活动都在 activities._scheduler 里），睡一会，再走。"""
         logger.info("[BiliBot] 主循环开始")
+        try:
+            await self._wait_for_provider_ready()
+        except asyncio.CancelledError:
+            self._host._running = False
+            return
         while self._running:
             try:
                 scheduler, now = self.activities._scheduler(), datetime.now()
                 await scheduler.tick(now)
+                if not self._running:
+                    break
                 await asyncio.sleep(60 if scheduler.phase(now) == "asleep" else self.settings.get("POLL_INTERVAL"))
             except asyncio.CancelledError:
                 break

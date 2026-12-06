@@ -1014,12 +1014,15 @@ UP主：{video_info.get('up_name') or video_info.get('owner_name', '未知')}
             return parse_inspection(raw, duration)
 
         fmt = self._detect_video_format(model)
-        if fmt != "none" and Path(clip).stat().st_size <= 20 * 1024 * 1024:
+        direct_key = self._video_direct_key(provider, model, fmt)
+        skip = self._video_direct_skip_set()
+        if fmt != "none" and direct_key not in skip and Path(clip).stat().st_size <= 20 * 1024 * 1024:
             content = self._build_video_content(base64.b64encode(Path(clip).read_bytes()).decode(), prompt, fmt)
             try:
                 return {**await ask(content), "mode": "video"}
             except (ValueError, TypeError):
-                pass
+                if (get_call_diagnostic().get("rejection") or "") == "unsupported" and not (client and model):
+                    skip.add(direct_key)
         frames = await self.video_files._extract_video_frames(clip, count=12)
         if not frames:
             return {"finding": "uncertain", "evidence": "未获得可用画面", "moments": [], "mode": "failed"}

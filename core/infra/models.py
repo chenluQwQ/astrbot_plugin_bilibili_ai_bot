@@ -17,6 +17,13 @@ class Models:
     def _llm_gateway(self):
         return self._gateway
 
+    def is_provider_ready(self) -> bool:
+        """检查当前是否已可解析出默认对话模型，用于规避启动期 ProviderManager 竞态。"""
+        try:
+            return bool(self._gateway.resolve_provider())
+        except Exception:
+            return False
+
     def circuit_open_remaining(self, purpose=None) -> float:
         """返回指定用途（如 GENERATION / SUMMARY）或默认模型熔断剩余秒数，未熔断返回 0.0。"""
         return self._gateway.circuit_open_remaining(purpose)

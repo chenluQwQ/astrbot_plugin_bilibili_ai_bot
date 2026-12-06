@@ -190,7 +190,7 @@ class DailyPlan(HostView):
         waited_for_inflight = lock.locked()
         async with lock:
             if waited_for_inflight:
-                cached = self.states.daily_plan.read({})
+                cached = await self.states.daily_plan.aread({})
                 if (
                     isinstance(cached, dict)
                     and cached.get("date") == datetime.now().strftime("%Y-%m-%d")
@@ -205,7 +205,7 @@ class DailyPlan(HostView):
             return {}
         today = datetime.now().strftime("%Y-%m-%d")
         fingerprint = self._autonomous_config_fingerprint()
-        cached = self.states.daily_plan.read({})
+        cached = await self.states.daily_plan.aread({})
         cached_matches = isinstance(cached, dict) and cached.get("date") == today and cached.get("config_fingerprint") == fingerprint
         if not force and cached_matches and cached.get("generation_status") != "error":
             return cached
