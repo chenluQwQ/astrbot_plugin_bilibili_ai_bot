@@ -81,6 +81,12 @@ class ParsePicksTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ds.parse_picks(_picks((2, "好", "https://made.up/x")), CANDIDATES)
 
+    def test_search_link_to_site_home_is_dropped(self):
+        home = [dict(CANDIDATES[1], summary="来源 https://b.example/ 和 https://b.example/index.html 和 https://b.example/news/2")]
+        self.assertEqual(ds.parse_picks(_picks((1, "好", "https://b.example/")), home)[0][2], "")
+        self.assertEqual(ds.parse_picks(_picks((1, "好", "https://b.example/index.html")), home)[0][2], "")
+        self.assertEqual(ds.parse_picks(_picks((1, "好", "https://b.example/news/2")), home)[0][2], "https://b.example/news/2")
+
     def test_strict(self):
         bad = [
             '{"picks": [], "x": 1}', '[]', _picks((3, "好", "")), _picks((1, "好", ""), (1, "又", "")),

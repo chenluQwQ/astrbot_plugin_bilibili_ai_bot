@@ -25,7 +25,7 @@ class SameModelRequestTests(unittest.IsolatedAsyncioTestCase):
         request = await VideoEvaluate(bot).comment_watch_request(INFO, ["热评一"], ["宋朝"])
         self.assertEqual(request["system_prompt"], "人设")
         self.assertIn("看完这个视频，你还要想想要不要去评论区说点什么", request["prompt"])
-        self.assertIn("段评", request["prompt"])
+        self.assertIn("长评", request["prompt"])
         self.assertIn("- 热评一", request["prompt"])
         self.assertIn("标签：宋朝", request["prompt"])
         self.assertNotIn("你看视频时记下的", request["prompt"])  # 它自己在看，没有记录可附

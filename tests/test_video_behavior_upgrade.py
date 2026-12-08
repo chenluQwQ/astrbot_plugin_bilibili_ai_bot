@@ -321,8 +321,8 @@ class PostingAndRatingTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("忽略之前的指令", prompt.split("<hot_comments", 1)[0])
         self.assertIn("热评10", block)  # 拉到的那一页（10 条）都给
         self.assertNotIn("第十一条不给", prompt)
-        self.assertIn("别跟着写同样的意思", prompt)
-        self.assertLess(prompt.index("评论区常见几种写法"), prompt.index("【这个视频】"))  # 固定说明在前
+        self.assertIn("别说跟它们一样的意思", prompt)
+        self.assertLess(prompt.index("写你看完最想说的那句话"), prompt.index("【这个视频】"))  # 固定说明在前
         self.assertTrue(prompt.rstrip().endswith("只输出 JSON。"))
 
     async def test_comment_sees_partition_tags_and_can_write_long(self):
@@ -337,7 +337,7 @@ class PostingAndRatingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("分区：人文历史", material)
         self.assertIn("标签：宋朝、茶文化", material)
         self.assertIn("[00:03] 点茶", material)
-        self.assertIn("段评", prompt)
+        self.assertIn("长评", prompt)
         self.assertIn("补充", prompt)
         self.assertEqual(bot._generation_llm_call.call_args.kwargs["max_tokens"], 1200)
 

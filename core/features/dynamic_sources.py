@@ -187,6 +187,13 @@ def parse_feed(raw: bytes, limit: int = ITEMS_PER_FEED) -> tuple[str, list[dict]
     return reader.result()
 
 
+def _is_site_home(url):
+    """只有域名、没有具体页面的链接（https://example.com/、/index.html 这类）。"""
+    parsed = urlparse(str(url or "").strip())
+    path = parsed.path.strip("/").lower()
+    return not parsed.query and path in ("", "index.html", "index.htm", "index.php", "home")
+
+
 def _is_http(url):
     try:
         parsed = urlparse(str(url or "").strip())
@@ -221,6 +228,8 @@ def parse_picks(raw, candidates):
             link = candidate["link"]  # 订阅条目的链接以原文为准
         elif link and (not _is_http(link) or link not in candidate["summary"]):
             raise ValueError("dynamic_sources_link_not_in_material")
+        elif link and _is_site_home(link):
+            link = ""  # 搜索结果里抄到的站点首页，点开不是这条内容，不附
         used.add(index)
         picks.append((candidate, angle.strip(), link))
     return picks
