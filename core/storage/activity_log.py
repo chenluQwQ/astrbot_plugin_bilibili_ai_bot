@@ -130,6 +130,38 @@ class ActivityLog:
             self._conn.commit()
         return self.recent()
 
+    def update(self, day: str, match, changes: dict) -> dict | None:
+        """把某一天第一条 ``match(entry)`` 为真的记录合并上 ``changes``，返回改后的那条；没找到返回 None。
+
+        指纹不变：旧 json 再导入一遍时还认得出是同一条，不会多出一条没改过的。
+        """
+        if self._conn is None:
+            hit: list[dict] = []
+
+            def patch(data):
+                rows = _dicts(data)
+                for item in rows:
+                    if _stamp(item).startswith(day) and match(item):
+                        item.update(changes)
+                        hit.append(item)
+                        break
+                return rows
+            self._file.update(patch, [])
+            return hit[0] if hit else None
+        rows = self._conn.execute(
+            "SELECT id, data FROM activity_log WHERE kind=? AND at>=? AND at<? ORDER BY at, id",
+            (self.kind, day, day + "\uffff"),
+        ).fetchall()
+        for row_id, data in rows:
+            item = json.loads(data)
+            if match(item):
+                item.update(changes)
+                self._conn.execute("UPDATE activity_log SET data=? WHERE id=?",
+                                   (json.dumps(item, ensure_ascii=False), row_id))
+                self._conn.commit()
+                return item
+        return None
+
     def on_day(self, day: str) -> list[dict]:
         """某一天（``YYYY-MM-DD``）的全部，旧的在前。"""
         if self._conn is None:

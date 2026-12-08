@@ -190,5 +190,11 @@ class ListLog:
     def on_day(self, day):
         return [row for row in self.rows if str(row.get("time", "")).startswith(day)]
 
+    def update(self, day, match, changes):
+        row = next((row for row in self.on_day(day) if match(row)), None)
+        if row is not None:
+            row.update(changes)
+        return row
+
     def days(self):
         return {str(row.get("time", ""))[:10] for row in self.rows}

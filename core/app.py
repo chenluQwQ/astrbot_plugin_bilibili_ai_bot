@@ -459,6 +459,14 @@ class BotApp(HostView):
         """``(成功, 原因)``，原因见 ``BiliComments._delete_comment``。"""
         return await self.bili_comments._delete_comment(oid, reply_type, rpid)
 
+    async def delete_dynamic(self, dyn_id):
+        """``(成功, 原因)``，原因见 ``BiliDynamics._delete_dynamic``。"""
+        return await self.bili_dynamics._delete_dynamic(dyn_id)
+
+    async def find_own_dynamics(self, text):
+        """自己空间里正文一样的动态编号，新的在前（给没记编号的旧动态用）。"""
+        return await self.bili_dynamics.find_own_dynamics(text)
+
     def record_owner_feedback(self, liked, points, bvid=""):
         return self._host.owner_feedback.record(liked, points, bvid)
 

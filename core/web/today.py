@@ -1,11 +1,12 @@
-"""「今天」页：某一天看过的视频、发过的评论、发的动态、看的番剧，和动态池子；写操作只有删自己的评论、作废不该再发的动态想法。
+"""「今天」页：某一天看过的视频、发过的评论、发的动态、看的番剧，和动态池子；写操作只有删自己的评论和动态、作废不该再发的动态想法。
 
 动态池子（``domain/dynamic_ideas.py``）：那天进池或状态变了的想法，看今天时再带上所有还在等的；
 看今天时先把设置改过以后不该再发的作废（``DynamicPost.tidy_ideas``）。
 
 都从活动日志按日期查（数据库里留 30 天）。评论另外查运行库的动作表：
 QQ 工具发的评论只记在那里，发出去不知道成没成的也只在那里。
-能删的评论是发的时候记下了 rpid 的（``own_comments`` 表）；更早的没记，删不了。"""
+能删的评论是发的时候记下了 rpid 的（``own_comments`` 表）；更早的没记，删不了。
+动态都能点删：发的时候记下了B站编号的直接删，没记的（旧记录、评论同步出去的）先去自己空间按正文找编号。"""
 from __future__ import annotations
 
 import json
@@ -16,6 +17,7 @@ from typing import Any
 from astrbot.api import logger
 from astrbot.api.web import request
 from ..app import app_of
+from ..domain.dynamic_log import DynamicLog
 from ..runtime import ActionRequest, EventPriority
 from ..video_diagnostics import safe_detail
 from ._common import _failure, _response
@@ -237,6 +239,9 @@ async def _mark_deletable(layered: Any, comments: list[dict[str, Any]]) -> None:
 
 def _dynamic(item: dict[str, Any]) -> dict[str, Any]:
     return {
+        "ref": DynamicLog.entry_ref(item),
+        "result": "unknown" if item.get("result") == "unknown" else "sent",
+        "delete_state": str(item.get("delete_state") or ""),
         "time": _clock(item.get("time")),
         "text": str(item.get("text") or ""),
         "has_image": bool(item.get("has_image")),
@@ -393,4 +398,71 @@ async def handle_delete_comment(plugin: Any):
         return _failure(f"删除失败：{why}", 502)
     except Exception as exc:
         logger.exception(f"[BiliBot WebUI] delete comment failed: {exc}")
+        return _failure(str(exc), 500)
+
+
+async def handle_delete_dynamic(plugin: Any):
+    """删一条自己发的动态。``ref`` 是「今天」页给的那条的指认（见 ``DynamicLog.entry_ref``）。
+
+    没记B站编号的去自己空间按正文找；正文一样的有好几条（重复发的）时，挑还没被别的记录占用的那条。
+    走统一行为调度；结果未知不重试，页面让人去B站看。删掉的记录留着、标「已删除」，照样算发过。
+    """
+    try:
+        body = await request.json(default={}) or {}
+        day = str(body.get("date") or "").strip()
+        ref = str(body.get("ref") or "").strip()
+        if not _DATE.fullmatch(day) or not ref:
+            return _failure("参数无效")
+        app = app_of(plugin)
+        log = app.dynamic_log
+        entry = log.find(day, ref)
+        if entry is None:
+            return _failure("没找到这条动态的记录", 404)
+        if entry.get("delete_state") == "succeeded":
+            return _response({"ref": ref, "delete_state": "succeeded"}, "已经删过了")
+        dyn_id = str(entry.get("posted_id") or "")
+        if not dyn_id:
+            taken = {str(item.get("posted_id")) for item in log.entries() if item.get("posted_id")}
+            try:
+                found = await app.find_own_dynamics(entry.get("text") or "")
+            except Exception as exc:
+                logger.warning(f"[BiliBot WebUI] 在自己空间找动态失败: {exc}")
+                found = []
+            dyn_id = next((item for item in found if item not in taken), "")
+            if not dyn_id:
+                return _failure("B站上没找到这条（可能已经删了，或者发得太早、翻不到了）", 404)
+            log.mark(day, ref, {"posted_id": dyn_id})
+            ref = dyn_id
+        reason = {"text": ""}
+
+        async def delete():
+            ok, reason["text"] = await app.delete_dynamic(dyn_id)
+            return ok
+
+        outcome = await app.event_runtime.execute(
+            ActionRequest(
+                key=f"dynamic_delete:{dyn_id}",
+                kind="dynamic_delete",
+                event_key=f"bilibili:webui:dynamic_delete:{dyn_id}",
+                target_id=dyn_id,
+                priority=EventPriority.DIRECT_MENTION,
+                metadata={"webui": True},
+            ),
+            delete,
+        )
+        if outcome.success:
+            log.mark(day, ref, {"delete_state": "succeeded"})
+            return _response({"ref": ref, "delete_state": "succeeded"}, "已删除")
+        if outcome.state == "unknown":
+            log.mark(day, ref, {"delete_state": "unknown"})
+            return _response({"ref": ref, "delete_state": "unknown"}, "结果未知，请到 B站确认")
+        if outcome.state in {"queued", "running"}:
+            return _response({"ref": ref, "delete_state": ""}, "已经在删了，等一下再刷新")
+        if str(outcome.reason).startswith("budget_exhausted:"):
+            return _failure("今天对外动作的次数用完了，没有删", 429)
+        why = {"cookie": "Cookie 失效了", "risk": "被B站限制了（可能是风控）", "error": "请求出错"}.get(
+            reason["text"], reason["text"] or str(outcome.reason))
+        return _failure(f"删除失败：{why}", 502)
+    except Exception as exc:
+        logger.exception(f"[BiliBot WebUI] delete dynamic failed: {exc}")
         return _failure(str(exc), 500)
