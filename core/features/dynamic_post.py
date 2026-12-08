@@ -99,22 +99,30 @@ class DynamicPost(HostView):
         external = bool(idea and idea["source"] in EXTERNAL_SOURCES)
         if external and idea.get("link") and idea["link"] not in text:
             text = f"{text}\n{idea['link']}"
+        post_state = {}
         if idea and idea["kind"] == REPOST and idea["key"].startswith(("BV", DYNAMIC_KEY_PREFIX)):
             image, image_prompt, image_sent = "none", "", False
-            success = await self._repost(idea, text, content.get("image"))
+            outcome = await self._repost(idea, text, content.get("image"), post_state)
         else:
             image = content.get("image") or ("generate" if content.get("need_image") else "none")
             image_prompt = content.get("image_prompt", "") if image == "generate" else ""
             logger.info(f"[BiliBot] 📝 文案：{text[:50]}...")
             logger.info(f"[BiliBot] 🖼️ 配图：{image}")
             img_info = await self._prepare_image(image, image_prompt, human_initiated, idea)
-            success, image_sent = await self._publish(text, img_info)
-        if not success:
+            outcome, image_sent = await self._publish(text, img_info, post_state)
+        unknown = outcome is not None and not outcome.success and outcome.state == "unknown"
+        if outcome is None or not (outcome.success or unknown):
             logger.error("[BiliBot] ❌ 动态发布失败")
             return
         entry = {"time": datetime.now().strftime("%Y-%m-%d %H:%M"), "text": text,
                  "has_image": image_sent, "image": image if image_sent else "none",
                  "image_prompt": image_prompt if image_sent else ""}
+        if post_state.get("id"):
+            entry["posted_id"] = post_state["id"]
+        if unknown:
+            # 请求可能已经到了B站：照样记下、占条数，这条想法也作废。
+            # 原来什么都不记，想法还在池子里，下一轮模型看不到「发过」，同一件事会再发一遍。
+            entry["result"] = "unknown"
         if idea:
             followed = idea["source"] == FOLLOWED_DYNAMIC
             entry.update(source="bangumi" if idea["source"] == "bangumi" else "external" if external
@@ -130,7 +138,13 @@ class DynamicPost(HostView):
                 entry.update(repost=True)
         self.dynamic_log.record(entry)
         if idea:
-            self._pool_call("mark_posted", idea["id"])
+            if unknown:
+                self._pool_call("drop", idea["id"], "发没发出去不确定")
+            else:
+                self._pool_call("mark_posted", idea["id"])
+        if unknown:
+            logger.warning("[BiliBot] 动态发没发出去不确定：记下了，不重发，请到 B站确认")
+            return
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
         short_text = text[:60] if len(text) > 60 else text
         # 为视频发的：动态单独一条挂 ``视频:BV``（不写 bvid 字段，免得被当成看过的记忆），那条视频记忆挂「发过动态」
@@ -327,20 +341,22 @@ class DynamicPost(HostView):
         return img_info
 
     # ── 发出去 ──
-    async def _publish(self, text, img_info):
-        """返回 (发成功了吗, 图片真的发出去了吗)。"""
+    async def _publish(self, text, img_info, post_state):
+        """返回 (发布结果, 图片真的发出去了吗)；发成了B站给的编号在 ``post_state["id"]``。"""
         if not img_info:
-            return await self.queue_post(text, lambda: self.bili_dynamics._post_dynamic_text(text)), False
+            outcome = await self.queue_post(
+                text, lambda: self.bili_dynamics._post_dynamic_text(text, post_state), with_outcome=True)
+            return outcome, False
         # 带图接口失败时会在内部降级为纯文字，这里记录真实结果。
         image_state = {"sent": False}
         outcome = await self.queue_post(
             text,
-            lambda: self.bili_dynamics._post_dynamic_with_image(text, img_info, image_state),
+            lambda: self.bili_dynamics._post_dynamic_with_image(text, img_info, image_state, post_state),
             with_outcome=True,
         )
-        return outcome.success, bool(outcome.success and image_state.get("sent"))
+        return outcome, bool(outcome.success and image_state.get("sent"))
 
-    async def _repost(self, idea, text, image):
+    async def _repost(self, idea, text, image, post_state):
         """转发：把这个视频或关注的人的动态转发到自己的动态配一句话。不带图；被拒绝不改发纯文字
         （光一句转发语没头没尾），这条想法作废。"""
         if image and image != "none":
@@ -348,18 +364,18 @@ class DynamicPost(HostView):
         logger.info(f"[BiliBot] 🔁 转发《{idea['title'][:30]}》：{text[:50]}")
         if idea["key"].startswith(DYNAMIC_KEY_PREFIX):
             dynamic_id = idea["key"][len(DYNAMIC_KEY_PREFIX):]
-            send = lambda: self.bili_dynamics._repost_dynamic(dynamic_id, text)  # noqa: E731
+            send = lambda: self.bili_dynamics._repost_dynamic(dynamic_id, text, post_state)  # noqa: E731
         else:
             aid = await self.bili_videos._get_video_oid(idea["key"])
             if not aid:
                 logger.warning(f"[BiliBot] 拿不到 {idea['key']} 的 aid，这次不转发")
-                return False
-            send = lambda: self.bili_dynamics._repost_video(aid, text)  # noqa: E731
+                return None
+            send = lambda: self.bili_dynamics._repost_video(aid, text, post_state)  # noqa: E731
         outcome = await self.queue_post(text, send, with_outcome=True)
-        # 预算满了留着下次；被拒绝或结果未知（可能已经发出去了）都作废，免得重复转发。
-        if not outcome.success and not str(outcome.reason).startswith("budget_exhausted:"):
-            self._pool_call("drop", idea["id"], "转发没成功或结果未知")
-        return outcome.success
+        # 预算满了留着下次；被拒绝的作废，免得反复转发（结果未知的由调用方记下再作废）。
+        if not outcome.success and outcome.state != "unknown" and not str(outcome.reason).startswith("budget_exhausted:"):
+            self._pool_call("drop", idea["id"], "转发没成功")
+        return outcome
 
     # ── 写什么 ──
     def _post_chance(self):

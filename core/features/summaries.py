@@ -160,20 +160,20 @@ class Summaries(HostView):
         try:
             dynamic_text = summary
             outcome = None
-            image_state = {"sent": False}
+            image_state, post_state = {"sent": False}, {}
             if image_path:
                 img_info = await self.bili_dynamics._upload_image_to_bilibili(image_path)
                 if img_info:
                     dynamic_text = plan.dynamic_image_text
                     outcome = await self.dynamic_post.queue_post(
                         dynamic_text,
-                        lambda: self.bili_dynamics._post_dynamic_with_image(dynamic_text, img_info, image_state),
+                        lambda: self.bili_dynamics._post_dynamic_with_image(dynamic_text, img_info, image_state, post_state),
                         with_outcome=True,
                     )
             # 只有尚未发起动态写请求时才可改发纯文字。失败/未知都不能再换 key 重发。
             if outcome is None:
                 outcome = await self.dynamic_post.queue_post(
-                    summary, lambda: self.bili_dynamics._post_dynamic_text(summary), with_outcome=True
+                    summary, lambda: self.bili_dynamics._post_dynamic_text(summary, post_state), with_outcome=True
                 )
             has_image = bool(outcome.success and image_state.get("sent"))
             if outcome.state == "unknown":
@@ -185,6 +185,7 @@ class Summaries(HostView):
                     "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
                     "text": dynamic_text, "has_image": has_image, plan.log_flag: True,
                     "image_path": image_path if has_image else "",
+                    **({"posted_id": post_state["id"]} if post_state.get("id") else {}),
                 })
                 logger.info(f"[BiliBot] {plan.name}已发布为B站动态")
             else:

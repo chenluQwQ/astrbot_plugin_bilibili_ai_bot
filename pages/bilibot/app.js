@@ -382,7 +382,7 @@ function buildMock() {
         { time: "15:31", kind: "reply", text: "哈哈对，我也是看到这里才懂", to_user: "示例用户A", to_text: "原来是这样涨潮的", bvid: "BV1PREVIEW01", title: "示例视频：一分钟看懂潮汐", result: "sent", rpid: "1002", deletable: true, delete_state: "succeeded" },
         { time: "16:02", kind: "reply", text: "下次一起看", to_user: "", to_text: "", bvid: "", title: "", result: "unknown", rpid: "", deletable: false, delete_state: "" },
       ],
-      dynamics: [{ time: "16:30", text: "今天学会了看潮汐表，原来涨潮时间每天都会往后挪一点。", has_image: false, kind: "分享", bvid: "BV1PREVIEW01", title: "示例视频：一分钟看懂潮汐" }],
+      dynamics: [{ time: "16:30", ref: "900001", result: "sent", delete_state: "", text: "今天学会了看潮汐表，原来涨潮时间每天都会往后挪一点。", has_image: false, kind: "分享", bvid: "BV1PREVIEW01", title: "示例视频：一分钟看懂潮汐" }],
       ideas: [
         { id: 3, kind: "转述", source: "站外订阅", title: "示例项目 v2.1 发布", up_name: "示例项目", angle: "终于能导出了", bvid: "", link: "https://example.com/v21", state: "pending", reason: "", created: "11:02", changed: "" },
         { id: 2, kind: "转发", source: "关注动态", title: "示例UP的招募动态", up_name: "示例UP", angle: "有兴趣的可以去试试", bvid: "", link: "", state: "expired", reason: "3 天没发", created: "08-11 20:15", changed: "09:00" },
@@ -566,6 +566,11 @@ async function apiPost(path, body = {}) {
       mock.memory.total = Math.max(0, mock.memory.total - result.removed_chat - result.removed_share_previews);
       Object.assign(mock.memoryCleanup, { running: false, pending: 0, share_previews: 0, finished_at: "刚刚", result });
       return structuredClone(mock.memoryCleanup);
+    }
+    if (path === "today/dynamic/delete") {
+      const item = mock.today.dynamics.find((dynamic) => dynamic.ref === body.ref);
+      if (item) item.delete_state = "succeeded";
+      return { ref: body.ref, delete_state: "succeeded" };
     }
     if (path === "today/comment/delete") {
       const item = mock.today.comments.find((comment) => comment.rpid === body.rpid);
@@ -2328,11 +2333,18 @@ function renderTodayComment(item) {
 
 function renderTodayDynamic(item) {
   const tags = [TODAY_DYNAMIC_KINDS[item.kind] || item.kind, item.has_image && "带图"].filter(Boolean);
+  const deleted = item.delete_state === "succeeded";
+  const state = deleted ? statusPill("已删除", "neutral")
+    : item.delete_state === "unknown" ? statusPill("删除结果未知，请到 B站确认", "orange")
+    : item.result === "unknown" ? statusPill("发没发出去不确定，请到 B站确认", "orange") : "";
+  // 删除结果未知的不给再点：可能已经删了，让人去B站看
+  const remove = item.ref && !["succeeded", "unknown"].includes(item.delete_state)
+    ? `<button class="button soft tl-delete" data-action="delete-dynamic" data-ref="${esc(item.ref)}" type="button">删除</button>` : "";
   return timelineItem(item, "star", `
-    <div class="tl-head"><h3>发了一条动态</h3>${tags.length ? `<div class="tl-tags">${tags.map((tag) => `<span>${esc(tag)}</span>`).join("")}</div>` : ""}</div>
+    <div class="tl-head"><h3>发了一条动态</h3>${tags.length ? `<div class="tl-tags">${tags.map((tag) => `<span>${esc(tag)}</span>`).join("")}</div>` : ""}${state}${remove}</div>
     <p class="tl-text">${esc(item.text)}</p>
     ${item.link ? `<p class="tl-meta">关于 ${outerLink(item.link, item.title ? `《${item.title}》` : item.link)}</p>`
-      : item.bvid || item.title ? `<p class="tl-meta">关于 ${videoLink(item.bvid, item.title ? `《${item.title}》` : item.bvid)}</p>` : ""}`, "is-dynamic");
+      : item.bvid || item.title ? `<p class="tl-meta">关于 ${videoLink(item.bvid, item.title ? `《${item.title}》` : item.bvid)}</p>` : ""}`, deleted ? "is-dynamic is-deleted" : "is-dynamic");
 }
 
 const IDEA_STATES = { pending: ["等着发", "violet"], posted: ["发了", "green"], dropped: ["作废", "neutral"], expired: ["过期", "neutral"] };
@@ -2863,6 +2875,7 @@ async function handleAction(action, source = null) {
   if (action === "refresh-today") return refreshAndRender("today", "已刷新");
   if (action === "today-now") { state.todayDate = ""; return refreshAndRender("today", "回到今天"); }
   if (action === "delete-comment") return deleteTodayComment(source?.dataset.rpid || "");
+  if (action === "delete-dynamic") return deleteTodayDynamic(source?.dataset.ref || "");
   if (action === "refresh-security") return refreshAndRender("security", "安全审计已刷新");
   if (action === "open-tool-picker") return openToolPicker();
   if (action === "refresh-account") return refreshAndRender("account", state.account?.logged_in ? "账号连接正常" : "账号仍未连接");
@@ -2957,6 +2970,21 @@ async function deleteTodayComment(rpid) {
   if (!ok) return;
   try {
     const result = await apiPost("today/comment/delete", { rpid });
+    if (result?.delete_state === "unknown") toast("删除结果未知", "请求可能已经到了 B站，请到 B站确认；不会自动重试", "error");
+    else if (result?.delete_state === "succeeded") toast("已删除");
+    else toast("已经在删了", "等一下再刷新看看");
+  } catch (error) {
+    toast("没有删掉", error.message || "请检查插件日志", "error");
+  }
+  await refreshAndRender("today");
+}
+
+async function deleteTodayDynamic(ref) {
+  if (!ref) return;
+  const ok = await confirmModal("删除这条动态", "会调用 B站接口删掉 Bot 发的这条动态，删了就找不回来。没记下编号的旧动态会先去 Bot 的空间按正文找。这里的记录会留着，标成「已删除」。", "确认删除", true);
+  if (!ok) return;
+  try {
+    const result = await apiPost("today/dynamic/delete", { date: state.today?.date || "", ref });
     if (result?.delete_state === "unknown") toast("删除结果未知", "请求可能已经到了 B站，请到 B站确认；不会自动重试", "error");
     else if (result?.delete_state === "succeeded") toast("已删除");
     else toast("已经在删了", "等一下再刷新看看");

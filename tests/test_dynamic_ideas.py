@@ -101,9 +101,12 @@ class PostHost(BiliParts, MemoryParts):
         self.dynamic_log = DynamicLog(ActivityLog("dynamic", file=_Log()))
         self.event_runtime = types.SimpleNamespace(execute=self._execute)
         self.repost_result = True
+        self.lost = False  # 发出去以后不知道成没成
 
     async def _execute(self, request, handler):
         ok = await handler()
+        if self.lost:
+            return ActionOutcome(success=False, action_key=request.key, reason="send_state_unknown", state="unknown")
         return ActionOutcome(success=bool(ok), action_key=request.key, value=ok, reason="" if ok else "rejected")
 
     @property
@@ -131,18 +134,20 @@ class PostHost(BiliParts, MemoryParts):
         self.prompts.append(prompt)
         return self.replies.pop(0)
 
-    async def _post_dynamic_text(self, text):
+    async def _post_dynamic_text(self, text, post_state=None):
         self.sent.append(("text", text))
+        if post_state is not None and not self.lost:
+            post_state["id"] = "880"
         return True
 
     async def _get_video_oid(self, bvid):
         return 1234 if bvid.startswith("BV") else None
 
-    async def _repost_video(self, aid, text):
+    async def _repost_video(self, aid, text, post_state=None):
         self.sent.append(("repost", aid, text))
         return self.repost_result
 
-    async def _repost_dynamic(self, dynamic_id, text):
+    async def _repost_dynamic(self, dynamic_id, text, post_state=None):
         self.sent.append(("repost_dynamic", dynamic_id, text))
         return self.repost_result
 
@@ -200,6 +205,36 @@ class DynamicPoolPostTests(unittest.TestCase):
         self._run(host, fresh=(idea,))
         self.assertEqual(host.sent, [("repost", 1234, "这个一定要看")])
         self.assertEqual(host.dynamic_log.entries(), [])
+        self.assertEqual(host.pool.all()[0]["state"], "dropped")
+
+    def test_posted_id_is_kept_for_deleting_later(self):
+        host = PostHost([])
+        idea = _add(host.pool, "BV_A", None, kind="分享")
+        host.replies.append(_reply(idea, "开头好笑"))
+        self._run(host, fresh=(idea,))
+        self.assertEqual(host.dynamic_log.entries()[0]["posted_id"], "880")
+
+    def test_unknown_result_is_logged_and_the_idea_dropped(self):
+        """原来结果未知什么都不记、想法还留着，下一轮同一件事会再发一遍。"""
+        host = PostHost([])
+        host.lost = True
+        idea = _add(host.pool, "BV_A", None, kind="分享")
+        host.replies.append(_reply(idea, "开头好笑"))
+        self._run(host, fresh=(idea,))
+        entry = host.dynamic_log.entries()[0]
+        self.assertEqual((entry["result"], entry["text"]), ("unknown", "开头好笑"))
+        self.assertNotIn("posted_id", entry)
+        self.assertEqual(host.pool.all()[0]["state"], "dropped")
+        self.assertEqual(host.dynamic_log.posts_today(), 1)  # 占今天的条数
+        self.assertEqual(host.saved_memories, [])  # 不确定的不写进记忆
+
+    def test_unknown_repost_is_logged_and_dropped(self):
+        host = PostHost([])
+        host.lost = True
+        idea = _add(host.pool, "BV_R", None, kind="转发")
+        host.replies.append(_reply(idea, "看到最后"))
+        self._run(host, fresh=(idea,))
+        self.assertEqual(host.dynamic_log.entries()[0]["result"], "unknown")
         self.assertEqual(host.pool.all()[0]["state"], "dropped")
 
     def test_skip_keeps_ideas_in_the_pool(self):

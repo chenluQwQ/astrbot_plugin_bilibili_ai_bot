@@ -11,11 +11,34 @@ import aiohttp
 from astrbot.api import logger
 
 from ...config import (
-    BILI_DYNAMIC_IMAGE_URL, BILI_DYNAMIC_TEXT_URL, BILI_UPLOAD_IMAGE_URL, USER_AGENT,
+    BILI_DYNAMIC_IMAGE_URL, BILI_DYNAMIC_REMOVE_URL, BILI_DYNAMIC_TEXT_URL, BILI_UPLOAD_IMAGE_URL, USER_AGENT,
 )
 from ...network import plugin_http_session
 from ...runtime import WriteResultUnknownError
 from .base import BiliApi
+
+
+def _full_text(item):
+    """空间动态列表里一条的正文：普通的在 ``desc``，图文（opus）在 ``major.opus.summary``。"""
+    dynamic = (item.get("modules") or {}).get("module_dynamic") or {}
+    desc = (dynamic.get("desc") or {}).get("text", "")
+    if desc:
+        return str(desc)
+    major = dynamic.get("major") or {}
+    opus = major.get("opus") or {}
+    return str((opus.get("summary") or {}).get("text", "") or "")
+
+
+def _keep_id(post_state, result):
+    """发成功时把B站给的动态编号放进 ``post_state["id"]``，网页上删动态要用。两个发布接口字段名不一样。"""
+    if not isinstance(post_state, dict):
+        return
+    data = result.get("data") if isinstance(result, dict) else None
+    if not isinstance(data, dict):
+        return
+    dyn_id = str(data.get("dyn_id_str") or data.get("dynamic_id_str") or data.get("dyn_id") or data.get("dynamic_id") or "")
+    if dyn_id.isdigit() and dyn_id != "0":
+        post_state["id"] = dyn_id
 
 
 class BiliDynamics(BiliApi):
@@ -42,7 +65,7 @@ class BiliDynamics(BiliApi):
             logger.error(f"[BiliBot] 图片上传异常: {e}")
             return None
 
-    async def _post_dynamic_text(self, text):
+    async def _post_dynamic_text(self, text, post_state=None):
         data = {
             "dynamic_id": 0, "type": 4, "rid": 0, "content": text,
             "up_choose_comment": 0, "up_close_comment": 0,
@@ -53,6 +76,7 @@ class BiliDynamics(BiliApi):
         try:
             result, _ = await self._http_post(BILI_DYNAMIC_TEXT_URL, data=data)
             if result.get("code") == 0:
+                _keep_id(post_state, result)
                 logger.info("[BiliBot] ✅ 纯文字动态发送成功")
                 return True
             else:
@@ -65,7 +89,7 @@ class BiliDynamics(BiliApi):
             logger.error(f"[BiliBot] 动态发送异常: {e}")
             return False
 
-    async def _post_dynamic_with_image(self, text, img_info, image_state=None):
+    async def _post_dynamic_with_image(self, text, img_info, image_state=None, post_state=None):
         params = {"csrf": self.settings.get("BILI_JCT")}
         payload = {"dyn_req": {"content": {"contents": [{"raw_text": text, "type": 1, "biz_id": ""}]}, "pics": [img_info], "scene": 2}}
         try:
@@ -86,14 +110,15 @@ class BiliDynamics(BiliApi):
         if result.get("code") == 0:
             if isinstance(image_state, dict):
                 image_state["sent"] = True
+            _keep_id(post_state, result)
             logger.info("[BiliBot] ✅ 带图动态发送成功")
             return True
 
         # 只有服务器明确拒绝时才允许降级；网络/解析异常绝不能文字重发。
         logger.warning(f"[BiliBot] 带图动态被服务器明确拒绝: {result}，尝试纯文字...")
-        return await self._post_dynamic_text(text)
+        return await self._post_dynamic_text(text, post_state)
 
-    async def _repost_video(self, aid, text):
+    async def _repost_video(self, aid, text, post_state=None):
         """把视频转发到自己的动态，配一句话（池子里的「转发」类）。
 
         和带图动态同一个接口，scene 5 + ``web_repost_src.revs_id``（视频 dyn_type 8，rid 是 aid），
@@ -121,12 +146,13 @@ class BiliDynamics(BiliApi):
         if not isinstance(result, dict) or type(result.get("code")) is not int:
             raise WriteResultUnknownError("video repost response has no valid result code")
         if result.get("code") == 0:
+            _keep_id(post_state, result)
             logger.info("[BiliBot] ✅ 转发视频成功")
             return True
         logger.warning(f"[BiliBot] 转发视频被服务器拒绝: {result}")
         return False
 
-    async def _repost_dynamic(self, dynamic_id, text):
+    async def _repost_dynamic(self, dynamic_id, text, post_state=None):
         """把别人的动态转发到自己的动态，配一句话（关注动态巡视攒下的「转发」类）。
 
         和转发视频同一个接口，scene 4 + ``web_repost_src.dyn_id_str``，照网页端的请求写的。
@@ -153,10 +179,64 @@ class BiliDynamics(BiliApi):
         if not isinstance(result, dict) or type(result.get("code")) is not int:
             raise WriteResultUnknownError("dynamic repost response has no valid result code")
         if result.get("code") == 0:
+            _keep_id(post_state, result)
             logger.info("[BiliBot] ✅ 转发动态成功")
             return True
         logger.warning(f"[BiliBot] 转发动态被服务器拒绝: {result}")
         return False
+
+    async def _delete_dynamic(self, dyn_id):
+        """删自己发的动态，返回 ``(成功, 原因)``，原因和删评论的一样（cookie / risk / error / code:…）。
+
+        网页端删动态用的接口。网络或解析出错时结果未知（可能已经删了），抛 ``WriteResultUnknownError``，不重试。
+        """
+        params = {"csrf": self.settings.get("BILI_JCT")}
+        try:
+            headers = {**self._headers(), "Content-Type": "application/json"}
+            async with plugin_http_session(self.config) as s:
+                async with s.post(BILI_DYNAMIC_REMOVE_URL, params=params, headers=headers,
+                                  json={"dyn_id_str": str(dyn_id)}, timeout=aiohttp.ClientTimeout(total=20)) as r:
+                    result = await r.json(content_type=None)
+        except Exception as exc:
+            logger.error("[BiliBot] 删动态请求结果未知，不自动重试")
+            raise WriteResultUnknownError(f"dynamic delete result unknown after {type(exc).__name__}") from exc
+        if not isinstance(result, dict) or type(result.get("code")) is not int:
+            raise WriteResultUnknownError("dynamic delete response has no valid result code")
+        code = result["code"]
+        if code == 0:
+            return True, ""
+        if code == -101:
+            logger.warning("[BiliBot] 删动态失败：Cookie 已失效")
+            return False, "cookie"
+        if code in (-352, -412):
+            logger.warning("[BiliBot] 删动态失败：访问被限制（可能触发风控）")
+            return False, "risk"
+        logger.warning(f"[BiliBot] 删动态失败({dyn_id}): code={code} {result.get('message', '')}")
+        return False, f"code:{code} {str(result.get('message', ''))[:60]}".strip()
+
+    async def find_own_dynamics(self, text, pages=3):
+        """自己空间里正文和 ``text`` 一样的动态编号，新的在前；最多翻 ``pages`` 页。"""
+        mid = self.settings.get("DEDE_USER_ID")
+        want = " ".join(str(text or "").split())
+        if not mid or not want:
+            return []
+        found, offset = [], ""
+        for _ in range(max(1, pages)):
+            d, _ = await self._http_get(
+                "https://api.bilibili.com/x/polymer/web-dynamic/v1/feed/space",
+                params={"host_mid": mid, "offset": offset, "timezone_offset": -480,
+                        "features": "itemOpusStyle,listOnlyfans,opusBigCover,onlyfansVote"},
+            )
+            if d.get("code") != 0:
+                break
+            data = d.get("data") or {}
+            for item in data.get("items") or []:
+                if " ".join(_full_text(item).split()) == want and item.get("id_str"):
+                    found.append(str(item["id_str"]))
+            offset = str(data.get("offset") or "")
+            if not data.get("has_more") or not offset:
+                break
+        return found
 
     async def get_up_recent_dynamics(self, mid, limit=5):
         """获取UP主最近的动态"""

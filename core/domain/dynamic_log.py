@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime
 
 from ..storage.activity_log import ActivityLog
@@ -59,3 +60,19 @@ class DynamicLog:
 
     def record(self, entry: dict) -> None:
         self._log.append(entry)
+
+    @staticmethod
+    def entry_ref(entry: dict) -> str:
+        """网页上指认一条动态用：有B站编号用编号，没有（旧记录、评论同步）用时间和正文。"""
+        posted = str(entry.get("posted_id") or "")
+        if posted:
+            return posted
+        digest = hashlib.sha256(str(entry.get("text") or "").encode("utf-8")).hexdigest()[:12]
+        return f"{entry.get('time', '')}|{digest}"
+
+    def find(self, day: str, ref: str) -> dict | None:
+        return next((item for item in self._log.on_day(day) if self.entry_ref(item) == ref), None)
+
+    def mark(self, day: str, ref: str, changes: dict) -> dict | None:
+        """删动态后记结果（``delete_state``、补上查到的 ``posted_id``）；删掉的照样算发过，不影响条数和间隔。"""
+        return self._log.update(day, lambda item: self.entry_ref(item) == ref, changes)

@@ -226,7 +226,7 @@ class Probe(BiliParts, MemoryParts):
             self.calls.append(["upload", re.sub(r"\d+", "N", os.path.basename(path)), f.read().decode("latin1")])
         return {"url": "uploaded"} if self.upload else None
 
-    async def _post_dynamic_text(self, text):
+    async def _post_dynamic_text(self, text, post_state=None):
         self.calls.append(["post_text", text])
         return True
 
@@ -234,11 +234,11 @@ class Probe(BiliParts, MemoryParts):
         self.calls.append(["video_oid", bvid])
         return {"BV_R": 4321}.get(bvid)
 
-    async def _repost_video(self, aid, text):
+    async def _repost_video(self, aid, text, post_state=None):
         self.calls.append(["repost", aid, text])
         return self.repost
 
-    async def _post_dynamic_with_image(self, text, img_info, image_state=None):
+    async def _post_dynamic_with_image(self, text, img_info, image_state=None, post_state=None):
         self.calls.append(["post_image", text, img_info])
         if image_state is not None:
             image_state["sent"] = self.image_sent

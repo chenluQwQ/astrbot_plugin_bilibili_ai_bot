@@ -114,10 +114,10 @@ class Probe(SummaryParts):
         self.calls.append(["upload", path])
         return {"url": "u"} if self.upload else None
 
-    async def _post_dynamic_text(self, text):
+    async def _post_dynamic_text(self, text, post_state=None):
         self.calls.append(["post_text", text])
 
-    async def _post_dynamic_with_image(self, text, img, state=None):
+    async def _post_dynamic_with_image(self, text, img, state=None, post_state=None):
         self.calls.append(["post_image", text, img])
         if state is not None:
             state["sent"] = True

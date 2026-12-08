@@ -2522,7 +2522,7 @@
     1,
     "BV_R",
     "dropped",
-    "转发没成功或结果未知"
+    "转发没成功"
    ]
   ],
   "result": true
@@ -2592,13 +2592,27 @@
     }
    ],
    [
+    "save",
+    "dynamic_log.json",
+    1
+   ],
+   [
     "done",
     "dynamic"
    ]
   ],
   "leftover_images": [],
-  "log_size": 0,
-  "log_tail": [],
+  "log_size": 1,
+  "log_tail": [
+   {
+    "has_image": false,
+    "image": "none",
+    "image_prompt": "",
+    "result": "unknown",
+    "text": "今天想说的话",
+    "time": "<TIME>"
+   }
+  ],
   "pool": [],
   "result": true
  },
