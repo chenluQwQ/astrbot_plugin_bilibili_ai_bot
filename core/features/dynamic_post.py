@@ -22,7 +22,7 @@ from astrbot.api import logger
 from ..voice_prompt import BILI_INTRO
 from ..domain.self_memory import format_numbered
 from ..config import (
-    DEFAULT_DYNAMIC_PROMPT, DEFAULT_DYNAMIC_TOPICS)
+    DEFAULT_DYNAMIC_PROMPT, DEFAULT_DYNAMIC_TOPICS, LEGACY_DYNAMIC_PROMPTS)
 from ..content_protocol import (
     ContentProtocolError, DYNAMIC_IDEA_SCHEMA_PROMPT, DYNAMIC_SCHEMA_PROMPT, parse_dynamic_content,
 )
@@ -479,10 +479,8 @@ class DynamicPost(HostView):
         return (
             "\n【你攒着想说的】看视频、番剧、刷网上的东西时标了想在动态里说说的，可以挑一条写（idea填它的编号），也可以都不用（idea填0）：\n"
             f"{material}\n"
-            "挑了就照它的类型写：吐槽要有具体槽点；段子让人一看就知道是玩笑；分享说具体看点或由它引出的联想；"
-            "提到视频或番剧时让没看过的人也能读懂。转发是把这个视频或这条动态原样转发到你的动态，text只写一句转发语"
-            "（为什么值得看），不配图。转述是用自己的话把网上看到的讲给关注你的人听，说清是什么、你怎么看，"
-            "不照抄原文，也不要说成是你自己经历的。看完的感觉变淡、写不自然时仍可skip，没发的会继续留着几天。\n"
+            "挑了就照它的类型写。转发是把这个视频或这条动态原样转发到你的动态，text只写一句转发语，不配图。"
+            "转述别说成是你自己经历的。看完的感觉变淡、写不自然时仍可skip，没发的会继续留着几天。\n"
         )
 
     @staticmethod
@@ -531,7 +529,9 @@ class DynamicPost(HostView):
         if not topics:
             topics = ["只在确实有具体事情想说时，挑一个片段随口记下"]
         topic_text = "\n".join(f"- {item}" for item in topics)
-        style = str(self.settings.get("DYNAMIC_PROMPT") or "").strip() or DEFAULT_DYNAMIC_PROMPT
+        style = str(self.settings.get("DYNAMIC_PROMPT") or "").strip()
+        if not style or style in LEGACY_DYNAMIC_PROMPTS:
+            style = DEFAULT_DYNAMIC_PROMPT
         sp = await self.models._get_system_prompt()
         mood, mood_reason = self.mood.today()
         grounding = await self.grounding_context()
@@ -553,7 +553,7 @@ class DynamicPost(HostView):
             "资料只用来核实和补充，照抄过来就不是你的话了。\n" if search_rounds else ""
         )
         # 照缓存排：固定的（写什么、风格、规矩、配图、补充提示词）在前，每次变的（时间心情、发过的、素材、池子、触发方式）在后。
-        prompt = BILI_INTRO + "\n\n" + f"""你在想现在要不要发一条B站动态。有想说的具体事、或者想到一个段子，就可以发；实在没什么想说的，可以不发。
+        prompt = BILI_INTRO + "\n\n" + f"""你想写一条动态，发在自己的B站账号上。
 
 【可以写什么】挑一个和手上素材最合的，不用每种都写：
 {topic_text}
