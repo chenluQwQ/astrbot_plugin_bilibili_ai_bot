@@ -170,6 +170,51 @@
   ],
   "result": true
  },
+ "_get_comment_detail/fail": {
+  "calls": [
+   [
+    "GET",
+    "https://api.bilibili.com/x/v2/reply/detail",
+    {
+     "oid": 11,
+     "root": 22,
+     "type": 1
+    },
+    false
+   ]
+  ],
+  "result": null
+ },
+ "_get_comment_detail/network": {
+  "calls": [
+   [
+    "GET",
+    "https://api.bilibili.com/x/v2/reply/detail",
+    {
+     "oid": 11,
+     "root": 22,
+     "type": 1
+    },
+    false
+   ]
+  ],
+  "result": null
+ },
+ "_get_comment_detail/ok": {
+  "calls": [
+   [
+    "GET",
+    "https://api.bilibili.com/x/v2/reply/detail",
+    {
+     "oid": 11,
+     "root": 22,
+     "type": 1
+    },
+    false
+   ]
+  ],
+  "result": null
+ },
  "_get_hot_comments/fail": {
   "calls": [
    [
