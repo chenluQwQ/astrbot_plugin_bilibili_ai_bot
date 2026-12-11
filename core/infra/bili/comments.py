@@ -13,6 +13,7 @@ from ...runtime import WriteResultUnknownError
 from .base import BiliApi
 
 BILI_REPLY_DEL_URL = "https://api.bilibili.com/x/v2/reply/del"
+BILI_REPLY_DETAIL_URL = "https://api.bilibili.com/x/v2/reply/detail"
 
 
 @dataclass(frozen=True)
@@ -141,11 +142,33 @@ class BiliComments(BiliApi):
             pass
         return []
 
+    async def _get_comment_detail(self, oid, rpid, comment_type):
+        """按 rpid 查一条评论的正文和图片：``{"message": ..., "pictures": [...]}``；查不到（删了、折叠、接口失败）返回 None。
+
+        通知里的 ``source_content`` 有时是空的（评论被折叠、通知产生时正文没同步），用这个补。
+        """
+        try:
+            d, _ = await self._http_get(
+                BILI_REPLY_DETAIL_URL,
+                params={"oid": oid, "type": comment_type, "root": rpid},
+            )
+        except Exception:
+            return None
+        if not isinstance(d, dict) or d.get("code") != 0:
+            return None
+        root = (d.get("data") or {}).get("root") or {}
+        for reply in [root, *(root.get("replies") or [])]:
+            if isinstance(reply, dict) and str(reply.get("rpid") or "") == str(rpid):
+                content = reply.get("content") or {}
+                pictures = [p["img_src"] for p in content.get("pictures") or [] if isinstance(p, dict) and "img_src" in p]
+                return {"message": str(content.get("message") or ""), "pictures": pictures}
+        return None
+
     async def _get_comment_images(self, oid, rpid, comment_type):
         """获取评论中的图片 URL 列表"""
         try:
             d, _ = await self._http_get(
-                "https://api.bilibili.com/x/v2/reply/detail",
+                BILI_REPLY_DETAIL_URL,
                 params={"oid": oid, "type": comment_type, "root": rpid},
             )
             if d["code"] != 0:

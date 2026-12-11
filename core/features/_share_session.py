@@ -7,7 +7,7 @@ import time
 
 from astrbot.api import logger
 from ..infra.host_view import HostView
-from ..security.redact import wrap_untrusted
+from ..security.redact import quote_untrusted
 
 
 class ShareSession(HostView):
@@ -147,7 +147,7 @@ class ShareSession(HostView):
         return (
             f"【上一条{scene}背景：B站视频分享】\n"
             "刚才这个会话里解析过一个B站视频。用户如果说\"这个视频\"\"刚才那个\"\"有链接的话\"\"这个UP\"等指代，优先理解为下面这条：\n"
-            f"{wrap_untrusted(facts, 'shared_video')}\n"
+            f"{quote_untrusted(facts)}\n"
             f"{watch_note}\n"
             "如果用户问这个UP最近有什么视频，可以用UP主UID或名字调用B站查询/搜索工具。"
         )

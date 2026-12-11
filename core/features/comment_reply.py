@@ -377,16 +377,43 @@ class CommentReply(HostView):
             self.replied_comments.save_at()
         return True
 
+    @staticmethod
+    def _notification_brief(turn):
+        item = turn.item
+        return (f"source={item.get('source')} rpid={item.get('rpid')} at_id={item.get('at_id', '')} "
+                f"oid={item.get('oid')} type={item.get('comment_type')} mid={item.get('mid')}")
+
     async def _ignore_comment(self, turn, reason, state=EventState.IGNORED):
         turn.path.append(f"{'失败' if state == EventState.FAILED else '忽略'}:{reason}")
         await self.event_runtime.transition(turn.claim.event_key, state, reason)
 
+    async def _backfill_empty_content(self, turn):
+        """通知里正文是空的（评论被折叠、通知产生时正文没同步，或者只 @ 了一下配了张图）：按 rpid 再查一次。"""
+        detail = await self.bili_comments._get_comment_detail(turn.oid, turn.rpid, turn.comment_type)
+        if not detail:
+            return
+        text = detail["message"]
+        if turn.item.get("source") == "at":
+            text = self.bili_comments._strip_at_prefix(text)
+        if not text and detail["pictures"]:
+            text = "[图片]"  # 阶段 9 会去看图
+        if text:
+            turn.item["content"] = text
+            turn.path.append("补正文")
+
     async def _admit_comment(self, turn):
         """阶段 6–8：准入。必回对象（主人、@、高好感、白名单，开了 ``REPLY_OWN_CONTENT_ALWAYS`` 时还有自己视频/动态下的评论）跳过筛选；其余要过低价值过滤、兴趣、概率、语义去重。"""
-        mid, username, content = turn.mid, turn.username, turn.content
-        if not content or not turn.rpid:
-            await self._ignore_comment(turn, "empty_or_missing_reply_id")
+        if not turn.rpid:
+            logger.info(f"[BiliBot] 评论通知没有 rpid，回不了：{self._notification_brief(turn)}")
+            await self._ignore_comment(turn, "missing_reply_id")
             return False
+        if not turn.content:
+            await self._backfill_empty_content(turn)
+        if not turn.content:
+            logger.info(f"[BiliBot] 评论通知正文为空、按 rpid 也没查到（多半被折叠或删了）：{self._notification_brief(turn)}")
+            await self._ignore_comment(turn, "empty_content")
+            return False
+        mid, username, content = turn.mid, turn.username, turn.content
         if self.blocklist.contains(mid):
             await self._ignore_comment(turn, "blocked_user")
             return False

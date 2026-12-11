@@ -14,7 +14,7 @@ from datetime import datetime
 from astrbot.api import logger
 from ..content_protocol import ContentProtocolError, SHARE_REACTION_SCHEMA_PROMPT, parse_share_reaction
 from ..infra.host_view import HostView
-from ..security.redact import wrap_untrusted
+from ..security.redact import quote_untrusted, wrap_untrusted
 from ..storage.json_file import JsonFile
 
 PENDING_SECONDS = 2 * 86400
@@ -80,7 +80,8 @@ class OwnerFeedback(HostView):
         pending = self._state().get("pending") or {}
         if not pending.get("bvid") or now - float(pending.get("ts") or 0) > PENDING_SECONDS:
             return ""
-        title = wrap_untrusted(f"《{str(pending.get('title') or pending['bvid'])[:80]}》", "shared_video")
+        # 这段进 AstrBot 主链，不用 XML 标签（会被复述进回复，#128）
+        title = quote_untrusted(f"《{str(pending.get('title') or pending['bvid'])[:80]}》")
         return (
             f"你前面在私聊里把这个视频分享给了对方，还问了一句觉得怎么样：{title}\n"
             "对方这条要是在说喜不喜欢这个视频，可以用 bili_owner_feedback 记下来；说的是别的就不用管。"

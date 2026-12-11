@@ -29,6 +29,7 @@ OWNERS = {
     "_send_comment": "bili_comments",
     "_get_hot_comments": "bili_comments",
     "_get_comment_images": "bili_comments",
+    "_get_comment_detail": "bili_comments",
     "_send_bili_private_payload": "bili_messages",
     "_send_bili_private_message": "bili_messages",
     "_send_bili_private_video_share": "bili_messages",
