@@ -145,7 +145,7 @@ QQ 个人号（aiocqhttp）实际验证过，其他 AstrBot 平台理论上能�
 
 插件还在持续更新功能，欢迎通过 [Issues](https://github.com/chenluQwQ/astrbot_plugin_bilibili_ai_bot/issues) 反馈 bug、提建议或者请求新功能，作者会尽快回应~
 
-有问题也可以进 QQ 群 **1097283005** 问：这是珝环（[我会直播！——直播陪伴插件](https://github.com/menglimi/astrbot_plugin_live_stream_companion) 的作者）的群，我也在群里，直接在群里问就行~
+有问题也可以进 QQ 群 **1097283005** 问：这是珝环（[陪伴插件 astrbot_plugin_private_companion](https://github.com/menglimi/astrbot_plugin_private_companion) 的作者）的群，我也在群里，直接在群里问就行~
 
 想提 PR 的话先看 [维护说明](CONTRIBUTING.md)：现在在做什么、代码怎么分、几条必须守的规矩。更新记录见 [CHANGELOG.md](CHANGELOG.md)。
 
