@@ -7,7 +7,7 @@ import sys
 import os
 from astrbot.api.event import filter, AstrMessageEvent
 from astrbot.api.star import Context, Star, register
-from astrbot.api import AstrBotConfig, logger
+from astrbot.api import AstrBotConfig
 from astrbot.api.provider import ProviderRequest
 from .core import commands
 from .core.assembly import assemble
@@ -336,11 +336,3 @@ class BiliBiliBot(Star):
     async def inject_bili_memory(self, event: AstrMessageEvent, req: ProviderRequest):
         """QQ对话自动注入B站侧记忆：永久记忆 + 语义检索相关记忆"""
         await commands.qq_context.inject_bili_memory(self.app, event, req)
-
-    @filter.on_decorating_result()
-    async def scrub_injected_markup(self, event: AstrMessageEvent):
-        """回复发出前剥掉模型复述出来的注入标记（``<shared_video>`` 之类），见 #128。"""
-        try:
-            commands.qq_context.scrub_outgoing_result(event)
-        except Exception as exc:
-            logger.debug(f"[BiliBot] 清理回复里的注入标记失败: {exc}")

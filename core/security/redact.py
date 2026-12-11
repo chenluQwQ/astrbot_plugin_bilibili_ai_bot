@@ -137,24 +137,6 @@ def quote_untrusted(text: str) -> str:
     return f"「{safe}」\n{_QUOTED_NOTE}"
 
 
-# 发出前要从主链回复里剥掉的、本插件注入上下文时用过的标记
-_INJECTED_TAG_RE = re.compile(r"</?shared_video\b[^>]*>", re.IGNORECASE)
-_INJECTED_NOTES = (_UNTRUSTED_NOTE, _QUOTED_NOTE)
-
-
-def strip_injected_markup(text: str) -> str:
-    """剥掉回复里被模型复述出来的注入标记（标签和那句「外部内容」声明），标签里夹着的正文留着。"""
-    result = str(text or "")
-    if "<" not in result and "（" not in result:
-        return result
-    cleaned = _INJECTED_TAG_RE.sub("", result)
-    for note in _INJECTED_NOTES:
-        cleaned = cleaned.replace(note, "")
-    if cleaned == result:
-        return result
-    return re.sub(r"\n{3,}", "\n\n", cleaned).strip()
-
-
 def redact_outbound(text: str, internal: bool = True) -> tuple[str, list[str]]:
     """脱敏出口文本。返回 (结果, 命中的规则名)。
 
