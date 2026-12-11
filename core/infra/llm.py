@@ -300,13 +300,17 @@ class LLMGateway:
             return []
 
         raw_ids = None
-        agent_runner = cfg.get("agent_runner")
-        if callable(getattr(agent_runner, "get", None)):
-            runner_cfg = agent_runner.get("config")
+        for section_key in ("agent", "agent_runner"):
+            agent_section = cfg.get(section_key)
+            if not callable(getattr(agent_section, "get", None)):
+                continue
+            runner_cfg = agent_section.get("config")
             if callable(getattr(runner_cfg, "get", None)):
                 model_cfg = runner_cfg.get("model")
                 if callable(getattr(model_cfg, "get", None)):
                     raw_ids = model_cfg.get("fallback_provider_ids")
+            if raw_ids:
+                break
         if not raw_ids:
             provider_settings = cfg.get("provider_settings")
             if callable(getattr(provider_settings, "get", None)):

@@ -40,12 +40,24 @@ class MemoReview(HostView):
     HOST_API = frozenset({"memo_tool", "models", "settings"})
 
     _reviewed_on = ""
+    _deferred_log_on = ""
+    _failed_on = ""
+    _failed_attempts = 0
+    _MAX_DAILY_ATTEMPTS = 3
+
+    def _record_daily_failure(self, today: str) -> int:
+        if self._failed_on != today:
+            self._failed_on = today
+            self._failed_attempts = 0
+        self._failed_attempts += 1
+        if self._failed_attempts >= self._MAX_DAILY_ATTEMPTS:
+            self._reviewed_on = today
+        return self._failed_attempts
 
     async def maybe_review(self):
         today = datetime.now().strftime("%Y-%m-%d")
         if self._reviewed_on == today or not self.memo_tool.enabled():
             return
-        self._reviewed_on = today
         memos = self.memo_tool._memos()
         memos.release_stale(today)
         pending = memos.pending()
@@ -53,6 +65,13 @@ class MemoReview(HostView):
         if purged:
             logger.info(f"[BiliBot] 📝 清掉了 {purged} 条做完或关掉的备忘")
         if not pending:
+            self._reviewed_on = today
+            return
+        ready_fn = getattr(self.models, "is_provider_ready", None)
+        if callable(ready_fn) and not ready_fn():
+            if self._deferred_log_on != today:
+                self._deferred_log_on = today
+                logger.info("[BiliBot] 夜里过备忘录推迟：AstrBot 模型管理器尚未就绪，稍后重试")
             return
         lines = []
         for item in pending:
@@ -68,10 +87,20 @@ class MemoReview(HostView):
         try:
             raw = await self.models._llm_call(prompt, system_prompt=await self.models._get_system_prompt(),
                                               max_tokens=300)
+            if not raw or not str(raw).strip():
+                attempts = self._record_daily_failure(today)
+                logger.warning(
+                    f"[BiliBot] 夜里过备忘录未拿到模型回复，暂不丢弃（第 {attempts}/{self._MAX_DAILY_ATTEMPTS} 次）"
+                )
+                return
             drops = parse_memo_review(raw, {item["id"] for item in pending})
         except Exception as exc:
-            logger.warning(f"[BiliBot] 夜里过备忘录没成，今天一条都不丢：{exc}")
+            attempts = self._record_daily_failure(today)
+            logger.warning(
+                f"[BiliBot] 夜里过备忘录没成，今天一条都不丢（第 {attempts}/{self._MAX_DAILY_ATTEMPTS} 次）：{exc}"
+            )
             return
+        self._reviewed_on = today
         for memo_id, reason in drops:
             memos.drop(memo_id, f"夜里自己丢的：{reason}")
         logger.info(f"[BiliBot] 📝 夜里过了一遍备忘录：{len(pending)} 条里丢了 {len(drops)} 条")

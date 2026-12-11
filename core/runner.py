@@ -281,13 +281,46 @@ class Runner(HostView):
         except Exception as e:
             logger.error(f"[BiliBot] 日终清算异常: {e}", exc_info=True)
 
+    _PROVIDER_READY_TIMEOUT = 15.0
+    _PROVIDER_READY_POLL_INTERVAL = 0.5
+
+    async def _wait_for_provider_ready(self) -> bool:
+        """等待 AstrBot ProviderManager 完成模型加载，避免凌晨重启首轮立刻报错。"""
+        models = getattr(self._host, "models", None)
+        ready_fn = getattr(models, "is_provider_ready", None)
+        if not callable(ready_fn):
+            return True
+        if ready_fn():
+            return True
+        logger.info("[BiliBot] 等待 AstrBot 模型管理器就绪后再执行首轮调度...")
+        deadline = time.monotonic() + float(self._PROVIDER_READY_TIMEOUT)
+        interval = max(0.01, float(self._PROVIDER_READY_POLL_INTERVAL))
+        while self._running and time.monotonic() < deadline:
+            await asyncio.sleep(min(interval, max(0.01, deadline - time.monotonic())))
+            if ready_fn():
+                logger.info("[BiliBot] AstrBot 模型管理器已就绪，开始主循环调度")
+                return True
+        if not ready_fn():
+            logger.warning(
+                "[BiliBot] 等待 AstrBot 模型管理器就绪超时，进入主循环并在后续轮次重试"
+            )
+            return False
+        return True
+
     async def main_loop(self):
         """走一轮主干（例行检查和定时活动都在 activities._scheduler 里），睡一会，再走。"""
         logger.info("[BiliBot] 主循环开始")
+        try:
+            await self._wait_for_provider_ready()
+        except asyncio.CancelledError:
+            self._host._running = False
+            return
         while self._running:
             try:
                 scheduler, now = self.activities._scheduler(), datetime.now()
                 await scheduler.tick(now)
+                if not self._running:
+                    break
                 await asyncio.sleep(60 if scheduler.phase(now) == "asleep" else self.settings.get("POLL_INTERVAL"))
             except asyncio.CancelledError:
                 break

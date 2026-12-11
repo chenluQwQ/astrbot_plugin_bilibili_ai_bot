@@ -17,6 +17,26 @@ class Models:
     def _llm_gateway(self):
         return self._gateway
 
+    def is_provider_ready(self) -> bool:
+        """要用的对话模型 AstrBot 是否已经加载好，用于规避启动期 ProviderManager 竞态。
+
+        插件配置里写死的 ``LLM_PROVIDER_ID`` 会被 ``resolve_provider`` 原样返回，不代表 AstrBot
+        已经加载了它，所以还要问一次 ``get_provider_by_id``。
+        """
+        try:
+            provider_id = self._gateway.resolve_provider()
+        except Exception:
+            return False
+        if not provider_id:
+            return False
+        getter = getattr(getattr(self._host, "context", None), "get_provider_by_id", None)
+        if not callable(getter):
+            return True
+        try:
+            return getter(provider_id) is not None
+        except Exception:
+            return False
+
     def circuit_open_remaining(self, purpose=None) -> float:
         """返回指定用途（如 GENERATION / SUMMARY）或默认模型熔断剩余秒数，未熔断返回 0.0。"""
         return self._gateway.circuit_open_remaining(purpose)
