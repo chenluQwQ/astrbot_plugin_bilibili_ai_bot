@@ -126,4 +126,3 @@ def _inject_owner_feedback_hint(app, event, req):
     hint = app.owner_feedback_hint()
     if hint:
         app.inject_context_block(req, hint)
-
