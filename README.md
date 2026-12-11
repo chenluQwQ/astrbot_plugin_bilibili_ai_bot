@@ -125,7 +125,7 @@ Python 依赖会按 [requirements.txt](./requirements.txt) 自动装。另外要
 在管理页「基础设置 → 网络代理」填 `PROXY_URL`，比如 `http://127.0.0.1:7890` 或 `socks5://127.0.0.1:1080`。填代理服务地址，不是订阅链接。只影响本插件的请求，不改系统和 AstrBot 的设置。Docker 里 `127.0.0.1` 是容器自己，代理在宿主机上要填容器能访问到的宿主机地址。
 
 **数据存在哪？**
-`data/plugin_data/astrbot_plugin_bilibili_ai_bot/`，更新插件不会丢。主要数据在 `bilibot.sqlite3` 里，插件运行时别手动删或替换它。
+`data/plugin_data/astrbot_plugin_bilibili_ai_bot/`，更新插件不会丢。主要数据在 `bilibot.sqlite3` 里，插件运行时别手动删或替换它。旁边的 `bilibot.sqlite3-wal`、`bilibot.sqlite3-shm` 也是数据库的一部分（最近写的还在 `-wal` 里），手动备份或搬家时要停掉插件、三个一起拷。数据目录别放在另一台机器的网络共享盘（SMB、NFS）上。
 
 **恶意告警怎么配？**
 同时填 `ABUSE_ALERT_MODE` 和 `ABUSE_ALERT_QQ_UMO`（在要接收的 QQ 私聊里发 `/biliUMO` 自动填）。有人在评论区攻击 Bot 时，Bot 会私信主人，主人回复决定拉不拉黑。
@@ -145,6 +145,8 @@ QQ 个人号（aiocqhttp）实际验证过，其他 AstrBot 平台理论上能�
 
 插件还在持续更新功能，欢迎通过 [Issues](https://github.com/chenluQwQ/astrbot_plugin_bilibili_ai_bot/issues) 反馈 bug、提建议或者请求新功能，作者会尽快回应~
 
+有问题也可以进 QQ 群 **1097283005** 问：这是珝环（[我会直播！——直播陪伴插件](https://github.com/menglimi/astrbot_plugin_live_stream_companion) 的作者）的群，我也在群里，直接在群里问就行~
+
 想提 PR 的话先看 [维护说明](CONTRIBUTING.md)：现在在做什么、代码怎么分、几条必须守的规矩。更新记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 🔗 相关
@@ -162,6 +164,8 @@ QQ 个人号（aiocqhttp）实际验证过，其他 AstrBot 平台理论上能�
 - 感谢 [menglimi](https://github.com/menglimi) 维护直播陪伴插件，并接收 [BiliBot 直播记忆联动与 SC 保证回应](https://github.com/menglimi/astrbot_plugin_live_stream_companion/pull/1)。
 - 感谢 [AKIhunter](https://github.com/AKIhunter) 在 [PR #63](https://github.com/chenluQwQ/astrbot_plugin_bilibili_ai_bot/pull/63) 中分享评论配图和 B站原生表情的思路。
 - 感谢 [miss85246](https://github.com/miss85246) 在 [PR #50](https://github.com/chenluQwQ/astrbot_plugin_bilibili_ai_bot/pull/50) 中提出评论同步到动态，并核对了接口参数。
+- 感谢 [JosephTian876](https://github.com/JosephTian876) 在 [PR #123](https://github.com/chenluQwQ/astrbot_plugin_bilibili_ai_bot/pull/123) 中修复 AstrBot 4.30 备用模型配置兼容、启动时模型未就绪的竞态和数据库阻塞问题。
+- 感谢 [miyasakiasuna](https://github.com/miyasakiasuna) 反馈了很多问题，每条都带着详细的排查（[#108](https://github.com/chenluQwQ/astrbot_plugin_bilibili_ai_bot/issues/108)、[#128](https://github.com/chenluQwQ/astrbot_plugin_bilibili_ai_bot/issues/128)、[#131](https://github.com/chenluQwQ/astrbot_plugin_bilibili_ai_bot/issues/131) 等）。
 - 也感谢 AstrBot 群里各位群友的帮助。
 
 ## 📄 License
