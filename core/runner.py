@@ -43,8 +43,8 @@ class Runner(HostView):
         except Exception as exc:
             logger.error(f"[BiliBot] 升级前备份数据失败（不影响运行）: {exc}")
         try:
-            # 小状态最先接：日程、心情这些下面马上就要读（卸载到工作线程，避免启动期阻塞事件循环）
-            await asyncio.to_thread(self.states.connect, LAYERED_DB_FILE)
+            # 小状态最先接：日程、心情这些下面马上就要读
+            self.states.connect(LAYERED_DB_FILE)
         except Exception as exc:
             logger.error(f"[BiliBot] 小状态接不上数据库，先照旧写 json（下次接上时会合并进去）: {exc}")
         # 日程状态和四层服务同一个 sqlite 文件、各用各的连接；打不开就只记在内存里。
@@ -66,11 +66,11 @@ class Runner(HostView):
         except Exception as exc:
             logger.error(f"[BiliBot] 去重账本接不上数据库，先照旧写 json（下次接上时会合并进去）: {exc}")
         try:
-            await asyncio.to_thread(self.people.connect, LAYERED_DB_FILE)
+            self.people.connect(LAYERED_DB_FILE)
         except Exception as exc:
             logger.error(f"[BiliBot] 好感度和画像接不上数据库，先照旧写 json（下次接上时会合并进去）: {exc}")
         try:
-            await asyncio.to_thread(self.memory_docs.connect, LAYERED_DB_FILE)
+            self.memory_docs.connect(LAYERED_DB_FILE)
         except Exception as exc:
             logger.error(f"[BiliBot] 番剧进度和视频记忆接不上数据库，先照旧写 json（下次接上时会合并进去）: {exc}")
         self.affection.reload()

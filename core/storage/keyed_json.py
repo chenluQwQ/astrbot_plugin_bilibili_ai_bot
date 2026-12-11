@@ -8,15 +8,15 @@
 - ``read()`` 拼回整份 dict（和原来读 json 一样，顺序也一样：改了的编号留在原位，新的排在最后）
 - ``write()`` 只改变了的那几行：没变的不动，没了的删掉
 - 合并旧 json：同一个编号以 json 里的为准（旧版本后来写的），json 里没有的编号保留
+
+接上 sqlite 后每份在内存里留一份「编号 → json 文本」（和表里一样的顺序）：只有这里写这些行，
+所以读不用再查库，写也只发变了的那几行；文本每次读都重新 ``json.loads``，调用方改了拿到的 dict 不影响缓存。
+连接开 WAL：同一个文件上还有四层记忆、备忘、去重账本等好几个连接，读写不再互相等锁，提交也不用每次 fsync。
 """
 from __future__ import annotations
 
-import asyncio
-import copy
 import json
 from astrbot.api import logger
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
 import os
 import sqlite3
 import threading
@@ -27,78 +27,28 @@ from .migration import Importer, MigrationRunner
 
 
 CACHE_KIB = 512
-_SQLITE_BUSY_TIMEOUT_MS = 5000
-_GUARD_ENV_VAR = "BILIBOT_GUARD_SYNC_SQLITE_MAIN_THREAD"
-_GUARD_MODE_OVERRIDE: str | None = None
-_EXECUTOR_LOCK = threading.Lock()
-_SQLITE_EXECUTOR: ThreadPoolExecutor | None = None
-
-
-@contextmanager
-def guard_main_thread_sync_sqlite(mode: str = "raise"):
-    """开发/测试期上下文管理器：开启主线程事件循环同步 SQLite 守卫（off / warn / raise）。"""
-    global _GUARD_MODE_OVERRIDE
-    if mode not in ("off", "warn", "raise"):
-        raise ValueError(f"unsupported main-thread SQLite guard mode: {mode!r}")
-    previous = _GUARD_MODE_OVERRIDE
-    _GUARD_MODE_OVERRIDE = mode
-    try:
-        yield
-    finally:
-        _GUARD_MODE_OVERRIDE = previous
-
-
-def _check_main_thread_sync_sqlite(operation: str) -> None:
-    """默认关闭（零运行时损耗）；开启时拦截运行中 asyncio 主线程的同步 SQLite 访问。"""
-    mode = _GUARD_MODE_OVERRIDE
-    if mode is None:
-        raw = os.environ.get(_GUARD_ENV_VAR)
-        if not raw:
-            return
-        mode = raw.strip().lower()
-    if mode not in ("warn", "raise"):
-        return
-    if threading.current_thread() is not threading.main_thread():
-        return
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return
-    message = (
-        f"[BiliBot] 主事件循环线程同步执行 SQLite 操作（{operation}），"
-        "请改用 aread/awrite/aupdate/adelete 或工作线程卸载"
-    )
-    if mode == "raise":
-        raise RuntimeError(message)
-    logger.warning(message)
-
-
-def _get_sqlite_executor() -> ThreadPoolExecutor:
-    """共享的轻量 SQLite 工作线程池，供异步路径卸载同步数据库读写。"""
-    global _SQLITE_EXECUTOR
-    with _EXECUTOR_LOCK:
-        if _SQLITE_EXECUTOR is None:
-            _SQLITE_EXECUTOR = ThreadPoolExecutor(
-                max_workers=2, thread_name_prefix="bilibot-keyed-json"
-            )
-        return _SQLITE_EXECUTOR
-
-
-def _configure_connection(conn: sqlite3.Connection) -> None:
-    """启用 WAL 与有界 busy_timeout，避免跨连接锁等待演变为长时间阻塞。"""
-    conn.execute(f"PRAGMA busy_timeout={_SQLITE_BUSY_TIMEOUT_MS}")
-    try:
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA synchronous=NORMAL")
-    except sqlite3.OperationalError:
-        pass
-    conn.execute(f"PRAGMA cache_size=-{CACHE_KIB}")
+BUSY_TIMEOUT_MS = 5000
 
 _DDL = (
     "CREATE TABLE IF NOT EXISTS keyed_json ("
     " id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, key TEXT NOT NULL, data TEXT NOT NULL,"
     " UNIQUE (kind, key))",
 )
+
+
+def _open(db_path: str) -> sqlite3.Connection:
+    conn = sqlite3.connect(db_path, check_same_thread=False)
+    conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
+    conn.execute(f"PRAGMA cache_size=-{CACHE_KIB}")
+    try:
+        # WAL 记在数据库文件里，一次切换，同文件的别的连接也跟着用
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+    except sqlite3.OperationalError as exc:
+        logger.debug(f"[BiliBot] keyed_json 没切到 WAL，照旧用回滚日志：{exc}")
+    _create_table(conn)
+    conn.commit()
+    return conn
 
 
 def _create_table(conn: sqlite3.Connection) -> None:
@@ -111,19 +61,18 @@ def _dump(value: Any) -> str:
 
 
 def _rows(conn: sqlite3.Connection, kind: str) -> dict[str, str]:
-    _check_main_thread_sync_sqlite(f"keyed_json.read:{kind}")
     # 按先来后到：和原来 json 里的顺序一样（按昵称找人只列前几个、同分排名都看这个）
     return {key: data for key, data in conn.execute("SELECT key, data FROM keyed_json WHERE kind=? ORDER BY id", (kind,))}
 
 
 def _apply(conn: sqlite3.Connection, kind: str, new: dict, old: dict[str, str], *, drop_missing: bool) -> None:
     """把 ``new`` 写成 ``kind`` 的行：只写变了的；``drop_missing`` 时删掉 ``new`` 里没有的编号。"""
-    _check_main_thread_sync_sqlite(f"keyed_json.write:{kind}")
-    changed = []
-    for key, value in new.items():
-        text = _dump(value)
-        if old.get(str(key)) != text:
-            changed.append((kind, str(key), text))
+    _apply_texts(conn, kind, {str(key): _dump(value) for key, value in new.items()}, old, drop_missing=drop_missing)
+
+
+def _apply_texts(conn: sqlite3.Connection, kind: str, new: dict[str, str], old: dict[str, str], *,
+                 drop_missing: bool) -> None:
+    changed = [(kind, key, text) for key, text in new.items() if old.get(key) != text]
     if changed:
         conn.executemany(
             "INSERT INTO keyed_json(kind, key, data) VALUES(?, ?, ?) "
@@ -131,8 +80,7 @@ def _apply(conn: sqlite3.Connection, kind: str, new: dict, old: dict[str, str], 
             changed,
         )
     if drop_missing:
-        keep = {str(key) for key in new}
-        gone = [(kind, key) for key in old if key not in keep]
+        gone = [(kind, key) for key in old if key not in new]
         if gone:
             conn.executemany("DELETE FROM keyed_json WHERE kind=? AND key=?", gone)
 
@@ -166,21 +114,17 @@ class KeyedDoc:
         self._file = file
         self._conn = conn
         self._lock = threading.RLock()
-        self._cache_loaded = False
-        self._cache_data: dict[str, Any] = {}
+        self._texts: dict[str, str] | None = None  # 表里这一种的「编号 → json 文本」，按 id 排
 
-    def _invalidate_cache(self) -> None:
+    def _attach(self, conn: sqlite3.Connection | None) -> None:
         with self._lock:
-            self._cache_loaded = False
-            self._cache_data = {}
+            self._conn = conn
+            self._texts = None if conn is None else _rows(conn, self.kind)
 
-    def _warm_cache(self) -> None:
-        if self._conn is None:
-            return
-        with self._lock:
-            rows = _rows(self._conn, self.kind)
-            self._cache_data = {key: json.loads(text) for key, text in rows.items()}
-            self._cache_loaded = True
+    def _cached(self) -> dict[str, str]:
+        if self._texts is None:
+            self._texts = _rows(self._conn, self.kind)
+        return self._texts
 
     @property
     def path(self) -> str:
@@ -190,13 +134,10 @@ class KeyedDoc:
         if self._conn is None:
             return self._file.read(default)
         with self._lock:
-            if not self._cache_loaded:
-                rows = _rows(self._conn, self.kind)
-                self._cache_data = {key: json.loads(text) for key, text in rows.items()}
-                self._cache_loaded = True
-            if not self._cache_data and default is not None and not isinstance(default, dict):
-                return default
-            return copy.deepcopy(self._cache_data)
+            rows = self._cached()
+        if not rows and default is not None and not isinstance(default, dict):
+            return default
+        return {key: json.loads(text) for key, text in rows.items()}
 
     def write(self, data: Any) -> None:
         if self._conn is None:
@@ -205,20 +146,26 @@ class KeyedDoc:
         if not isinstance(data, dict):
             logger.warning(f"[BiliBot] {self.kind} 要写的不是 dict（{type(data).__name__}），没写")
             return
+        new = {str(key): _dump(value) for key, value in data.items()}
         with self._lock:
-            old_rows = _rows(self._conn, self.kind)
-            _apply(self._conn, self.kind, data, old_rows, drop_missing=True)
-            self._conn.commit()
-            normalized = {str(k): copy.deepcopy(v) for k, v in data.items()}
-            ordered: dict[str, Any] = {}
-            for key in old_rows:
-                if key in normalized:
-                    ordered[key] = normalized[key]
-            for key, value in normalized.items():
-                if key not in ordered:
-                    ordered[key] = value
-            self._cache_data = ordered
-            self._cache_loaded = True
+            old = self._cached()
+            try:
+                _apply_texts(self._conn, self.kind, new, old, drop_missing=True)
+                self._conn.commit()
+            except Exception:
+                self._rollback()
+                raise
+            # 和表里的顺序一致：留下的编号在原位，新的按写入顺序排在后面
+            texts = {key: new[key] for key in old if key in new}
+            texts.update((key, text) for key, text in new.items() if key not in texts)
+            self._texts = texts
+
+    def _rollback(self) -> None:
+        self._texts = None  # 下次读重新查库
+        try:
+            self._conn.rollback()
+        except sqlite3.Error:
+            pass
 
     def locked(self):
         return self._file.locked() if self._conn is None else self._lock
@@ -231,21 +178,6 @@ class KeyedDoc:
                 result = data
             self.write(result)
             return result
-
-    async def aread(self, default: Any = None) -> Any:
-        """在专用线程执行器中异步读取，避免阻塞主事件循环。"""
-        loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(_get_sqlite_executor(), self.read, default)
-
-    async def awrite(self, data: Any) -> None:
-        """在专用线程执行器中异步写入，避免阻塞主事件循环。"""
-        loop = asyncio.get_running_loop()
-        await loop.run_in_executor(_get_sqlite_executor(), self.write, data)
-
-    async def aupdate(self, change: Callable[[Any], Any], default: Any = None) -> Any:
-        """在专用线程执行器中异步执行读-改-写事务。"""
-        loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(_get_sqlite_executor(), self.update, change, default)
 
 
 class KeyedDocs:
@@ -278,15 +210,10 @@ class KeyedDocs:
         report = MigrationRunner(db_path, self._data_dir).run(self._importers())
         for name in report.disabled_modules:
             logger.warning(f"[BiliBot] {name} 旧数据这次没导入（{report.results[name].reason}），新记录照常写进数据库")
-        conn = sqlite3.connect(db_path, timeout=5.0, check_same_thread=False)
-        _configure_connection(conn)
-        _create_table(conn)
-        conn.commit()
+        conn = _open(db_path)
         self._conn, self._db_path = conn, db_path
         for doc in self._docs.values():
-            doc._conn = conn
-            doc._invalidate_cache()
-            doc._warm_cache()
+            doc._attach(conn)
 
     def export_json(self) -> list[str]:
         """按旧格式写回各自的 json，返回写了哪些文件。手动用。"""
@@ -300,8 +227,7 @@ class KeyedDocs:
             self._conn.close()
             self._conn = None
             for doc in self._docs.values():
-                doc._conn = None
-                doc._invalidate_cache()
+                doc._attach(None)
 
 
 # ---------------------------------------------------------------- 整份存一行的小状态
@@ -328,7 +254,6 @@ class _WholeImporter(Importer):
 
 
 def _rows_of(conn: sqlite3.Connection, filename: str) -> dict[str, str]:
-    _check_main_thread_sync_sqlite(f"state.read:{filename}")
     row = conn.execute("SELECT data FROM keyed_json WHERE kind='state' AND key=?", (filename,)).fetchone()
     return {} if row is None else {filename: row[0]}
 
@@ -341,28 +266,29 @@ class WholeDoc:
         self._file = file
         self._conn = conn
         self._lock = threading.RLock()
-        self._cache_loaded = False
-        self._cache_present = False
-        self._cache_value: Any = None
+        self._loaded = False
+        self._text: str | None = None  # 表里这一行的 json 文本；None 是没有这一行
 
-    def _invalidate_cache(self) -> None:
+    def _attach(self, conn: sqlite3.Connection | None) -> None:
         with self._lock:
-            self._cache_loaded = False
-            self._cache_present = False
-            self._cache_value = None
+            self._conn = conn
+            self._loaded = False
+            self._text = None
+            if conn is not None:
+                self._cached()
 
-    def _warm_cache(self) -> None:
-        if self._conn is None:
-            return
-        with self._lock:
-            text = _rows_of(self._conn, self.filename).get(self.filename)
-            if text is None:
-                self._cache_present = False
-                self._cache_value = None
-            else:
-                self._cache_present = True
-                self._cache_value = json.loads(text)
-            self._cache_loaded = True
+    def _cached(self) -> str | None:
+        if not self._loaded:
+            self._text = _rows_of(self._conn, self.filename).get(self.filename)
+            self._loaded = True
+        return self._text
+
+    def _rollback(self) -> None:
+        self._loaded = False
+        try:
+            self._conn.rollback()
+        except sqlite3.Error:
+            pass
 
     @property
     def path(self) -> str:
@@ -372,29 +298,27 @@ class WholeDoc:
         if self._conn is None:
             return self._file.read(default)
         with self._lock:
-            if not self._cache_loaded:
-                text = _rows_of(self._conn, self.filename).get(self.filename)
-                if text is None:
-                    self._cache_present = False
-                    self._cache_value = None
-                else:
-                    self._cache_present = True
-                    self._cache_value = json.loads(text)
-                self._cache_loaded = True
-            if not self._cache_present:
-                return {} if default is None else default
-            return copy.deepcopy(self._cache_value)
+            text = self._cached()
+        if text is None:
+            return {} if default is None else default
+        return json.loads(text)
 
     def write(self, data: Any) -> None:
         if self._conn is None:
             self._file.write(data)
             return
+        text = _dump(data)
         with self._lock:
-            _apply(self._conn, "state", {self.filename: data}, _rows_of(self._conn, self.filename), drop_missing=False)
-            self._conn.commit()
-            self._cache_present = True
-            self._cache_value = copy.deepcopy(data)
-            self._cache_loaded = True
+            old = self._cached()
+            if old == text:
+                return
+            try:
+                _apply_texts(self._conn, "state", {self.filename: text}, {}, drop_missing=False)
+                self._conn.commit()
+            except Exception:
+                self._rollback()
+                raise
+            self._text = text
 
     def delete(self) -> None:
         """删掉这份（WebUI 改了日程配置、手动重新生成时用：下次读到空的就重新生成）。"""
@@ -405,12 +329,13 @@ class WholeDoc:
                 pass
             return
         with self._lock:
-            _check_main_thread_sync_sqlite(f"state.delete:{self.filename}")
-            self._conn.execute("DELETE FROM keyed_json WHERE kind='state' AND key=?", (self.filename,))
-            self._conn.commit()
-            self._cache_present = False
-            self._cache_value = None
-            self._cache_loaded = True
+            try:
+                self._conn.execute("DELETE FROM keyed_json WHERE kind='state' AND key=?", (self.filename,))
+                self._conn.commit()
+            except Exception:
+                self._rollback()
+                raise
+            self._loaded, self._text = True, None
 
     def locked(self):
         return self._file.locked() if self._conn is None else self._lock
@@ -423,26 +348,6 @@ class WholeDoc:
                 result = data
             self.write(result)
             return result
-
-    async def aread(self, default: Any = None) -> Any:
-        """在专用线程执行器中异步读取，避免阻塞主事件循环。"""
-        loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(_get_sqlite_executor(), self.read, default)
-
-    async def awrite(self, data: Any) -> None:
-        """在专用线程执行器中异步写入，避免阻塞主事件循环。"""
-        loop = asyncio.get_running_loop()
-        await loop.run_in_executor(_get_sqlite_executor(), self.write, data)
-
-    async def aupdate(self, change: Callable[[Any], Any], default: Any = None) -> Any:
-        """在专用线程执行器中异步执行读-改-写事务。"""
-        loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(_get_sqlite_executor(), self.update, change, default)
-
-    async def adelete(self) -> None:
-        """在专用线程执行器中异步删除状态行。"""
-        loop = asyncio.get_running_loop()
-        await loop.run_in_executor(_get_sqlite_executor(), self.delete)
 
 
 class StateDocs:
@@ -468,15 +373,10 @@ class StateDocs:
         report = MigrationRunner(db_path, self._data_dir).run(self._importers())
         for name in report.disabled_modules:
             logger.warning(f"[BiliBot] {name} 旧状态这次没导入（{report.results[name].reason}），新状态照常写进数据库")
-        conn = sqlite3.connect(db_path, timeout=5.0, check_same_thread=False)
-        _configure_connection(conn)
-        _create_table(conn)
-        conn.commit()
+        conn = _open(db_path)
         self._conn, self._db_path = conn, db_path
         for doc in self._docs.values():
-            doc._conn = conn
-            doc._invalidate_cache()
-            doc._warm_cache()
+            doc._attach(conn)
 
     def export_json(self) -> list[str]:
         if self._conn is None:
@@ -489,5 +389,4 @@ class StateDocs:
             self._conn.close()
             self._conn = None
             for doc in self._docs.values():
-                doc._conn = None
-                doc._invalidate_cache()
+                doc._attach(None)

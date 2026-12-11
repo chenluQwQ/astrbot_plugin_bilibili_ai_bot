@@ -1,13 +1,13 @@
 """Regression tests for AstrBot 4.30 config compat, startup provider wait / memo_review resilience,
-video data URI channel precheck, and offloaded/cached keyed_json SQLite access.
+video data URI channel precheck, and the keyed_json in-memory text cache.
 """
 from __future__ import annotations
 
 import asyncio
 import os
 import shutil
+import sqlite3
 import tempfile
-import threading
 import types
 import unittest
 from datetime import datetime
@@ -21,7 +21,7 @@ from core.features.memo_review import MemoReview
 from core.infra.llm import LLMGateway
 from core.infra.vision import Vision, _astrbot_provider_video_rejection, _has_video_data_uri
 from core.runner import Runner
-from core.storage.keyed_json import KeyedDocs, StateDocs, guard_main_thread_sync_sqlite
+from core.storage.keyed_json import KeyedDocs, StateDocs
 from video_parts import VideoParts
 
 
@@ -77,6 +77,29 @@ class AstrBot430FallbackConfigTests(unittest.TestCase):
         }
         gw = self._gateway(cfg_mixed, provs)
         self.assertEqual(gw.resolve_fallback_providers("primary"), ["fb_legacy"])
+
+
+class ProviderReadyTests(unittest.TestCase):
+    def _models(self, config, loaded):
+        from core.infra.models import Models
+        ctx = types.SimpleNamespace(
+            get_using_provider=lambda: loaded.get("default"),
+            get_provider_by_id=lambda pid: loaded.get(pid),
+        )
+        return Models(types.SimpleNamespace(config=config, context=ctx))
+
+    def test_configured_provider_not_loaded_yet_is_not_ready(self):
+        models = self._models({"LLM_PROVIDER_ID": "my_model"}, {})
+        self.assertFalse(models.is_provider_ready())
+
+    def test_configured_provider_loaded_is_ready(self):
+        models = self._models({"LLM_PROVIDER_ID": "my_model"}, {"my_model": _FakeProvider("my_model")})
+        self.assertTrue(models.is_provider_ready())
+
+    def test_default_provider(self):
+        self.assertFalse(self._models({}, {}).is_provider_ready())
+        prov = _FakeProvider("astr_default")
+        self.assertTrue(self._models({}, {"default": prov, "astr_default": prov}).is_provider_ready())
 
 
 class StartupRaceAndMemoReviewResilienceTests(unittest.IsolatedAsyncioTestCase):
@@ -195,13 +218,15 @@ class VideoDataUriChannelPrecheckTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(_has_video_data_uri([{"type": "text", "text": "hello"}]))
 
     def test_provider_video_rejection_rules(self):
-        # Explicit modalities without video -> rejected
-        p_img_only = _FakeProvider("p1", {"type": "openai_chat_completion", "modalities": ["text", "image"]})
-        self.assertIsNotNone(_astrbot_provider_video_rejection(p_img_only))
+        # AstrBot 4.30 的 modalities 选项里没有 video：只勾了文本/图像的 OpenAI 兼容通道照样要试
+        p_img_only = _FakeProvider("p1", {"type": "openai_chat_completion", "modalities": ["text", "image", "tool_use"]})
+        self.assertIsNone(_astrbot_provider_video_rejection(p_img_only))
 
-        # Native Google GenAI adapter -> rejected before hitting media_utils ValueError
-        p_gemini = ProviderGoogleGenAI("p2", {"type": "googlegenai_chat_completion", "modalities": ["text", "image", "video"]})
+        # Native Google GenAI / Anthropic adapters -> rejected before hitting media_utils ValueError
+        p_gemini = ProviderGoogleGenAI("p2", {"type": "googlegenai_chat_completion", "modalities": ["text", "image"]})
         self.assertIsNotNone(_astrbot_provider_video_rejection(p_gemini))
+        p_claude = _FakeProvider("p5", {"type": "anthropic_chat_completion"})
+        self.assertIsNotNone(_astrbot_provider_video_rejection(p_claude))
 
         # OpenAI-compatible gateway declaring video modality (or unset modalities) -> allowed to try
         p_openai_video = _FakeProvider("p3", {"type": "openai_chat_completion", "modalities": ["text", "image", "video"]})
@@ -249,9 +274,9 @@ class VideoDataUriChannelPrecheckTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(llm_calls, [["image_url", "text"]])
 
 
-class KeyedJsonAsyncOffloadAndCacheTests(unittest.IsolatedAsyncioTestCase):
+class KeyedJsonCacheTests(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp(prefix="bilibot-offload-")
+        self.dir = tempfile.mkdtemp(prefix="bilibot-cache-")
         self.db = os.path.join(self.dir, "bilibot.sqlite3")
         self.opened = []
 
@@ -260,93 +285,82 @@ class KeyedJsonAsyncOffloadAndCacheTests(unittest.IsolatedAsyncioTestCase):
             docs.close()
         shutil.rmtree(self.dir, ignore_errors=True)
 
-    async def test_whole_doc_aread_awrite_run_off_main_thread(self):
-        docs = StateDocs(self.dir, STATE_FILES)
+    def _open(self, cls, files):
+        docs = cls(self.dir, files)
         docs.connect(self.db)
         self.opened.append(docs)
+        return docs
 
-        main_tid = threading.get_ident()
-        observed_tids: list[int] = []
-        orig_write = docs.daily_plan.write
+    def _count_selects(self, docs):
+        seen = []
+        docs._conn.set_trace_callback(lambda sql: seen.append(sql) if sql.lstrip().upper().startswith("SELECT") else None)
+        return seen
 
-        def tracked_write(data):
-            observed_tids.append(threading.get_ident())
-            return orig_write(data)
+    def test_reads_and_writes_do_not_query_after_connect(self):
+        states = self._open(StateDocs, STATE_FILES)
+        people = self._open(KeyedDocs, PEOPLE_FILES)
+        state_selects = self._count_selects(states)
+        people_selects = self._count_selects(people)
+        states.daily_plan.write({"date": "2026-12-07"})
+        self.assertEqual(states.daily_plan.read({}), {"date": "2026-12-07"})
+        people.affection.update(lambda d: {**d, "u1": 3}, {})
+        self.assertEqual(people.affection.read({}), {"u1": 3})
+        self.assertEqual(state_selects, [])
+        self.assertEqual(people_selects, [])
 
-        docs.daily_plan.write = tracked_write
-        await docs.daily_plan.awrite({"date": "2026-12-07", "slots": 3})
-        self.assertEqual(len(observed_tids), 1)
-        self.assertNotEqual(observed_tids[0], main_tid, "SQLite write must run in worker executor, not event loop thread")
+    def test_wal_enabled(self):
+        states = self._open(StateDocs, STATE_FILES)
+        self.assertEqual(states._conn.execute("PRAGMA journal_mode").fetchone()[0].lower(), "wal")
 
-        # Async read returns deepcopy and does not mutate cache
-        val = await docs.daily_plan.aread({})
-        self.assertEqual(val, {"date": "2026-12-07", "slots": 3})
-        val["slots"] = 999
-        self.assertEqual(docs.daily_plan.read({})["slots"], 3)
+    def test_returned_data_is_independent_of_cache(self):
+        states = self._open(StateDocs, STATE_FILES)
+        people = self._open(KeyedDocs, PEOPLE_FILES)
+        states.daily_plan.write({"slots": [1]})
+        got = states.daily_plan.read({})
+        got["slots"].append(2)
+        self.assertEqual(states.daily_plan.read({}), {"slots": [1]})
+        people.affection.write({"u1": {"tags": ["a"]}})
+        got = people.affection.read({})
+        got["u1"]["tags"].append("b")
+        self.assertEqual(people.affection.read({}), {"u1": {"tags": ["a"]}})
 
-        # Delete updates both SQLite and cache
-        await docs.daily_plan.adelete()
-        self.assertEqual(await docs.daily_plan.aread({}), {})
+    def test_cache_matches_database_order_after_reopen(self):
+        people = self._open(KeyedDocs, PEOPLE_FILES)
+        people.affection.write({"a": 1, "b": 2, "c": 3})
+        people.affection.write({"c": 30, "d": 4, "a": 10})  # b 删掉；a、c 留在原位；d 排最后
+        cached = people.affection.read({})
+        self.assertEqual(list(cached), ["a", "c", "d"])
+        people.close()
+        reopened = self._open(KeyedDocs, PEOPLE_FILES)
+        self.assertEqual(list(reopened.affection.read({}).items()), list(cached.items()))
 
-    async def test_keyed_doc_aupdate_runs_off_main_thread_and_persists(self):
-        docs = KeyedDocs(self.dir, PEOPLE_FILES)
-        docs.connect(self.db)
-        self.opened.append(docs)
+    def test_delete_and_reopen(self):
+        states = self._open(StateDocs, STATE_FILES)
+        states.daily_plan.write({"x": 1})
+        states.daily_plan.delete()
+        self.assertEqual(states.daily_plan.read({}), {})
+        states.close()
+        reopened = self._open(StateDocs, STATE_FILES)
+        self.assertEqual(reopened.daily_plan.read({}), {})
 
-        main_tid = threading.get_ident()
-        tids: list[int] = []
+    def test_failed_write_leaves_cache_consistent_with_database(self):
+        people = self._open(KeyedDocs, PEOPLE_FILES)
+        people.affection.write({"u1": 1})
+        real = people._conn
+        doc = people.affection
 
-        def bump(data):
-            tids.append(threading.get_ident())
-            return {**data, "u1": int(data.get("u1", 0)) + 1}
+        class _Broken:
+            def executemany(self, *a, **k):
+                raise sqlite3.OperationalError("disk I/O error")
 
-        updated = await docs.affection.aupdate(bump, {})
-        self.assertEqual(updated, {"u1": 1})
-        self.assertNotEqual(tids[0], main_tid)
-        # Re-open DB to verify write-through durability
-        docs.close()
-        reopened = KeyedDocs(self.dir, PEOPLE_FILES)
-        reopened.connect(self.db)
-        self.opened.append(reopened)
-        self.assertEqual(reopened.affection.read({}), {"u1": 1})
+            def __getattr__(self, name):
+                return getattr(real, name)
 
-    async def test_main_thread_sync_sqlite_guard_blocks_direct_io_and_allows_executor(self):
-        docs = StateDocs(self.dir, STATE_FILES)
-        docs.connect(self.db)
-        self.opened.append(docs)
-
-        # Default (off): zero interference
-        docs.daily_plan.write({"default": True})
-
-        # Enabled (raise): direct sync SQLite on running event loop main thread is intercepted
-        with guard_main_thread_sync_sqlite("raise"):
-            with self.assertRaises(RuntimeError):
-                docs.daily_plan.write({"blocked": True})
-            with self.assertRaises(RuntimeError):
-                docs.daily_plan.delete()
-            docs.daily_plan._invalidate_cache()
-            with self.assertRaises(RuntimeError):
-                docs.daily_plan.read({})
-
-            # Async thread-executor APIs pass 100% cleanly under raise mode
-            await docs.daily_plan.awrite({"offloaded": True})
-            self.assertEqual(await docs.daily_plan.aread({}), {"offloaded": True})
-            await docs.daily_plan.adelete()
-            self.assertEqual(await docs.daily_plan.aread({}), {})
-
-        # Env var opt-in also activates the guard
-        prev_env = os.environ.get("BILIBOT_GUARD_SYNC_SQLITE_MAIN_THREAD")
-        os.environ["BILIBOT_GUARD_SYNC_SQLITE_MAIN_THREAD"] = "raise"
-        try:
-            with self.assertRaises(RuntimeError):
-                docs.daily_plan.write({"blocked_via_env": True})
-            await docs.daily_plan.awrite({"env_offloaded": True})
-            self.assertEqual(await docs.daily_plan.aread({}), {"env_offloaded": True})
-        finally:
-            if prev_env is None:
-                os.environ.pop("BILIBOT_GUARD_SYNC_SQLITE_MAIN_THREAD", None)
-            else:
-                os.environ["BILIBOT_GUARD_SYNC_SQLITE_MAIN_THREAD"] = prev_env
+        doc._conn = _Broken()
+        with self.assertRaises(sqlite3.OperationalError):
+            doc.write({"u1": 2})
+        doc._conn = real
+        self.assertEqual(doc.read({}), {"u1": 1})
 
 
 if __name__ == "__main__":

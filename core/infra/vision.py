@@ -138,27 +138,22 @@ def _has_video_data_uri(content_parts) -> bool:
     return False
 
 
-_NATIVE_NON_VIDEO_DATA_URI_ADAPTERS = ("googlegenai", "gemini", "anthropic")
+# AstrBot 原生适配器把 image_url 按严格图片解析，``data:video/*`` 必然抛 ``Invalid image file``。
+# 只按适配器类型判断：AstrBot 的 modalities 选项里没有 video（4.30 只有 text/image/audio/tool_use），
+# 拿它判断会把能透传视频的 OpenAI 兼容网关一起拦掉。
+_NATIVE_NON_VIDEO_DATA_URI_ADAPTERS = ("googlegenai", "anthropic")
 
 
 def _astrbot_provider_video_rejection(provider: object) -> str | None:
-    """发往 AstrBot ``llm_generate`` 前校验通道是否支持 ``data:video/*`` 直读。
+    """发往 AstrBot ``llm_generate`` 前判断通道是否必然拒收 ``data:video/*``。
 
-    仅在能够明确识别到通道不支持视频 data URI 时返回拒绝原因；通道信息缺失或属于
-    可能原样透传的 OpenAI 兼容网关时返回 ``None``，保持原有实测探测语义。
+    只认得出的原生适配器返回拒绝原因；其余（OpenAI 兼容网关、拿不到通道信息）返回 ``None``，
+    照旧真发一次，失败了由 ``_video_direct_skip_set`` 记住。
     """
     if provider is None:
         return None
     config = getattr(provider, "provider_config", None)
-    if isinstance(config, dict):
-        modalities = config.get("modalities")
-        if isinstance(modalities, list) and modalities:
-            normalized = {str(item).strip().lower() for item in modalities if str(item).strip()}
-            if "video" not in normalized:
-                return "当前 AstrBot 通道未声明 video 模态，跳过视频 data URI 直读"
-        provider_type = str(config.get("type") or "").strip().lower()
-    else:
-        provider_type = ""
+    provider_type = str(config.get("type") or "").strip().lower() if isinstance(config, dict) else ""
     cls_name = type(provider).__name__.lower()
     for marker in _NATIVE_NON_VIDEO_DATA_URI_ADAPTERS:
         if marker in provider_type or marker in cls_name:
