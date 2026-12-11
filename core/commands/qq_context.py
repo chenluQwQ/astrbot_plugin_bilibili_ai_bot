@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from astrbot.api import logger
 from ..chat_text import clip
+from ..security.redact import strip_injected_markup
 
 
 async def inject_bili_memory(app, event, req):
@@ -126,3 +127,26 @@ def _inject_owner_feedback_hint(app, event, req):
     hint = app.owner_feedback_hint()
     if hint:
         app.inject_context_block(req, hint)
+
+
+def scrub_outgoing_result(event) -> bool:
+    """主链回复发出前，剥掉模型复述出来的、本插件注入上下文时用的标记（#128）。改了返回 True。
+
+    只动纯文本段；标签名和声明都是本插件自己的，别的插件的消息碰不到。
+    """
+    get_result = getattr(event, "get_result", None)
+    result = get_result() if callable(get_result) else None
+    changed = False
+    for component in getattr(result, "chain", None) or []:
+        if type(component).__name__ != "Plain":
+            continue
+        text = getattr(component, "text", None)
+        if not isinstance(text, str):
+            continue
+        cleaned = strip_injected_markup(text)
+        if cleaned != text:
+            component.text = cleaned
+            changed = True
+    if changed:
+        logger.info("[BiliBot] 回复里有被复述出来的注入标记，发出前剥掉了")
+    return changed
