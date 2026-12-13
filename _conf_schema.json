@@ -618,6 +618,15 @@
       "ENABLE_PROACTIVE": true
     }
   },
+  "PROACTIVE_FOLLOW_ONLY": {
+    "description": "【主动看视频】只看关注的 UP",
+    "type": "bool",
+    "default": false,
+    "hint": "打开后主动看视频只从关注的 UP 里挑，不搜索、不看视频池，关注里没有新视频就少看几个。备忘里记着要看的、别人叫它看的不受影响。",
+    "condition": {
+      "ENABLE_PROACTIVE": true
+    }
+  },
   "PROACTIVE_VIDEO_POOLS": {
     "description": "【主动看视频】视频池",
     "type": "list",
