@@ -227,8 +227,12 @@ class ProactiveBrowse(HostView):
             daily_watch,
             today_source_counts,
         )
+        follow_only = self.settings.bool("PROACTIVE_FOLLOW_ONLY")
         focus_source = {"follow": "follow", "topic": "search", "pool": "pool"}.get(kind)
-        if focus_source:
+        if follow_only:
+            source_quotas = {source: daily_watch if source == "follow" else 0 for source in source_quotas}
+            logger.info("[BiliBot] 🧭 只看关注的UP：这一轮不搜索、不看视频池")
+        elif focus_source:
             source_quotas = {source: daily_watch if source == focus_source else 0 for source in source_quotas}
             logger.info(f"[BiliBot] 🧭 这一段的重点：{ {'follow': '关注的UP', 'topic': '话题', 'pool': '视频池'}[kind] }"
                         f"{'：' + str(detail) if detail else ''}")
@@ -246,7 +250,8 @@ class ProactiveBrowse(HostView):
         skipped_ups = self._skipped_ups(watch_log)
 
         # 视频池候选：保留现有热门/推荐/排行/最新等地址池配置。
-        pool_videos = await self.video_pools._get_pool_videos(min_pubdate_hot, pools=[detail] if kind == "pool" else None)
+        pool_videos = [] if follow_only else await self.video_pools._get_pool_videos(
+            min_pubdate_hot, pools=[detail] if kind == "pool" else None)
         pool_candidates = [
             self.video_discovery._tag_video_source(video, "pool")
             for video in pool_videos
@@ -255,7 +260,7 @@ class ProactiveBrowse(HostView):
         random.shuffle(pool_candidates)
 
         # 搜索候选：轮到搜索或其他来源不足时，结合观看证据与探索方向选词。
-        need_search_candidates = (
+        need_search_candidates = not follow_only and (
             source_quotas["search"] > 0
             or len(follow_candidates) < source_quotas["follow"]
             or len(pool_candidates) < source_quotas["pool"]
