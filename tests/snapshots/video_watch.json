@@ -6208,11 +6208,11 @@
   "info": {
    "_media_diagnostics": [
     {
-     "reason": "视频模型的记录格式不对: timeline_at_outside_segment",
+     "reason": "视频模型的记录格式不对: timeline_at_outside_segment (at=500, segment=0+60s)",
      "stage": "video_model"
     },
     {
-     "reason": "截图记录格式不对: timeline_at_outside_segment",
+     "reason": "截图记录格式不对: timeline_at_outside_segment (at=500, segment=0+60s)",
      "stage": "frame_model"
     },
     {

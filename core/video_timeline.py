@@ -128,9 +128,30 @@ def clock(seconds: float) -> str:
     return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes:02d}:{secs:02d}"
 
 
+# 模型标秒数常有一两秒误差，留 5 秒余量。
+AT_SLACK = 5
+
+
+def _to_video_seconds(entries: list, offset: float, length: float | None) -> list:
+    """这段里的秒数换成原视频里的秒数。
+
+    提示词里写了这段在原视频的哪一截，模型有时直接填原视频的秒数（第 2 段写 310 而不是 10）。
+    全部条目都落在这一截里就照原视频秒数收；有的在这段里、有的超出，说不清是哪种，整段作废。
+    """
+    if length is None or all(at <= length + AT_SLACK for at, _ in entries):
+        return [(at + offset, text) for at, text in entries]
+    if offset > 0 and all(offset - AT_SLACK <= at <= offset + length + AT_SLACK for at, _ in entries):
+        return [(max(at, offset), text) for at, text in entries]
+    latest = max(at for at, _ in entries)
+    raise VideoTimelineError(
+        "timeline_at_outside_segment",
+        f"at={latest:g}, segment={offset:g}+{length:g}s",
+    )
+
+
 def parse_segment_watch(raw: str, offset: float = 0.0, length: float | None = None, *,
                         with_comment: bool = False) -> dict[str, Any]:
-    """校验一段的输出；秒数换成原视频里的秒数。超出这段长度的条目算模型编的，整段作废；
+    """校验一段的输出；秒数换成原视频里的秒数。超出这段长度的条目算模型编的，整段作废（全写成原视频秒数的照收，见 ``_to_video_seconds``）；
     字数超过建议照收，超过 ``SEGMENT_TEXT_LIMIT`` 才抽条目或截断，不作废。
 
     ``with_comment``：这段还要顺便写评论。评论格式不对只丢评论（``comment`` 为 None），记录照收；
@@ -153,7 +174,7 @@ def parse_segment_watch(raw: str, offset: float = 0.0, length: float | None = No
     timeline = value["timeline"]
     if not isinstance(timeline, list) or not timeline:
         raise VideoTimelineError("timeline_empty")
-    entries = []
+    raw_entries = []
     for item in timeline:
         if not isinstance(item, dict) or set(item) != {"at", "text"}:
             raise VideoTimelineError(
@@ -163,12 +184,10 @@ def parse_segment_watch(raw: str, offset: float = 0.0, length: float | None = No
         at, text = item["at"], item["text"]
         if isinstance(at, bool) or not isinstance(at, (int, float)) or not math.isfinite(at) or at < 0:
             raise VideoTimelineError("timeline_at_invalid")
-        # 模型标秒数常有一两秒误差，留 5 秒余量。
-        if length is not None and at > length + 5:
-            raise VideoTimelineError("timeline_at_outside_segment")
         if not isinstance(text, str) or not text.strip():
             raise VideoTimelineError("timeline_text_invalid")
-        entries.append((float(at) + float(offset or 0), text.strip()))
+        raw_entries.append((float(at), text.strip()))
+    entries = _to_video_seconds(raw_entries, float(offset or 0), length)
     entries.sort(key=lambda entry: entry[0])
     entries = fit_segment_text(entries)
     impression = value["impression"]
