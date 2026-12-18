@@ -19,6 +19,17 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(out["timeline"], [(303.0, "前"), (320.0, "后")])
         self.assertEqual(out["impression"], "印象")
 
+    def test_original_video_seconds_accepted(self):
+        """第 2 段（原视频 5:00–10:00）模型直接写了原视频的秒数，照原视频秒数收，不再加一遍起点。"""
+        out = parse_segment_watch(raw([{"at": 310, "text": "a"}, {"at": 598, "text": "b"}]), offset=300, length=300)
+        self.assertEqual(out["timeline"], [(310.0, "a"), (598.0, "b")])
+
+    def test_mixed_seconds_rejected_with_numbers(self):
+        with self.assertRaisesRegex(VideoTimelineError, r"timeline_at_outside_segment.*at=400.*300\+300s"):
+            parse_segment_watch(raw([{"at": 10, "text": "a"}, {"at": 400, "text": "b"}]), offset=300, length=300)
+        with self.assertRaisesRegex(VideoTimelineError, "timeline_at_outside_segment"):
+            parse_segment_watch(raw([{"at": 200, "text": "a"}]), offset=0, length=120)
+
     def test_code_fence_accepted(self):
         out = parse_segment_watch("```json\n" + raw([{"at": 1, "text": "a"}]) + "\n```")
         self.assertEqual(out["timeline"], [(1.0, "a")])
