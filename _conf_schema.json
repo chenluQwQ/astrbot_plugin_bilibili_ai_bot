@@ -2193,10 +2193,10 @@
     "editor_theme": "vs-dark"
   },
   "ENABLE_MEME_LEARNING": {
-    "description": "【性格演化】每周学几个近期的梗",
+    "description": "【性格演化】学没看懂的梗",
     "type": "bool",
     "default": false,
-    "hint": "需要开启「每周更新近期状态」和联网搜索。每个梗至少要有 2 条可查证的来源才会保留；最多 2 个，7-30 天后过期，只在合适的时候少量使用。"
+    "hint": "回复时没看懂的词先记下，每天最多 3 个，晚上联网查。是梗就记住意思，下次对方再说就能看懂；60 天没人说就忘掉。需要先配好联网搜索。"
   },
   "ENABLE_WEB_SEARCH": {
     "description": "【联网搜索】联网搜索",

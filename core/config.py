@@ -34,6 +34,7 @@ MEMORY_DOC_FILES = {
 }
 # QQ_MEMORY_FILE 已废弃（v1.3.0），QQ 记忆不再单独存储
 PERSONALITY_FILE = os.path.join(DATA_DIR, "personality_evolution.json")
+WORD_BOOK_FILE = os.path.join(DATA_DIR, "word_book.json")
 PROACTIVE_LOG_FILE = os.path.join(DATA_DIR, "proactive_log.json")
 EXTERNAL_MEMORY_FILE = os.path.join(DATA_DIR, "external_memory.json")
 COMMENTED_FILE = os.path.join(DATA_DIR, "commented_videos.json")
@@ -182,6 +183,7 @@ STATE_FILE_NAMES = {
     "schedule": "SCHEDULE_FILE", "dynamic_schedule": "DYNAMIC_SCHEDULE_FILE", "bangumi_schedule": "BANGUMI_SCHEDULE_FILE",
     "special_follow_schedule": "SPECIAL_FOLLOW_SCHEDULE_FILE", "dynamic_watch_schedule": "DYNAMIC_WATCH_SCHEDULE_FILE",
     "daily_plan": "AUTONOMOUS_PLAN_FILE", "mood": "MOOD_FILE", "personality": "PERSONALITY_FILE",
+    "word_book": "WORD_BOOK_FILE",
     "permanent_memory": "PERMANENT_MEMORY_FILE", "memory_sync": "MEMORY_SYNC_STATE_FILE",
     "private_messages": "PRIVATE_MESSAGE_STATE_FILE", "consolidation": "CONSOLIDATION_STATE_FILE",
     "weekly_summary": "WEEKLY_SUMMARY_FILE", "daily_summary": "DAILY_SUMMARY_FILE", "up_skip": "UP_SKIP_FILE",

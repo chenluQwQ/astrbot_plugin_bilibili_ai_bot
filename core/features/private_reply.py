@@ -95,7 +95,7 @@ class PrivateReply(HostView):
         "memory_writer", "milestones", "models", "private_inbox", "private_lookup",
         "private_safety", "profile_candidates", "reply_aftermath", "self_memory_tool", "reply_gate", "reply_log", "reply_writing", "roles",
         "search_judge", "security_log", "settings", "tell_owner", "user_profiles", "watch_on_request",
-        "web_search",
+        "web_search", "word_book",
     })
 
     _PRIVATE_TOOL_TIMEOUT = 45
@@ -529,6 +529,7 @@ class PrivateReply(HostView):
         return None
 
     async def _pass_tell_owner(self, turn, result):
+        self.word_book.note((result or {}).get("unknown_words"), turn.content)
         if (result or {}).get("tell_owner"):
             await self.tell_owner.maybe_tell(result["tell_owner"], uid=turn.mid, username=turn.username,
                                              content=turn.content, channel="private")
@@ -683,7 +684,9 @@ class PrivateReply(HostView):
             prompt += f"\n\n【补充提示词】{custom_reply_inst}"
         if self.settings.get("ENABLE_BILI_EMOTES"):
             prompt += "\n\n" + emote_prompt()
-        prompt += "\n\n" + reply_schema_instruction(tell_owner=bool(self.settings.get("ENABLE_TELL_OWNER")))
+        prompt += "\n\n" + reply_schema_instruction(
+            tell_owner=bool(self.settings.get("ENABLE_TELL_OWNER")), unknown_words=self.word_book.learning,
+        )
         prompt += self.reply_writing.reply_situation(ctx, web_ctx) + tool_prompt
         prompt += self.reply_writing.reply_closing(ctx, "私信")
         tools = self._private_function_tools(run, granted, ctx, progress)

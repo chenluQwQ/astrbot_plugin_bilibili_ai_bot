@@ -97,18 +97,17 @@ test('an action finishing after leaving cannot start another extension page load
   assert.equal(nodes.get('#content').attributes.has('aria-busy'), false);
 });
 
-test('learned memes show active and expired ones, escaped, and say why nothing is learned', () => {
+test('learned memes and waiting words are shown, escaped, and say why nothing is learned', () => {
   const { context, api } = loadUI();
   const render = () => vm.runInContext('renderMemes()', context);
-  api.state.memes = { blocked: '', last_run: '2026-12-20 01:00', memes: [
-    { phrase: '<b>梗</b>', meaning: '意思', contexts: ['玩笑'], avoid: '吵架', seen: ['原话'], learned_at: '2026-12-20', expires_at: '2027-01-10', active: true },
-    { phrase: '旧的', meaning: '', contexts: [], avoid: '', seen: [], learned_at: '', expires_at: '', active: false },
+  api.state.memes = { blocked: '', last_run: '2026-12-20 03:00', keep_days: 60, pending: [{ word: '<i>生词</i>', seen: '"原话"' }], memes: [
+    { word: '<b>梗</b>', meaning: '意思', origin: '出处', seen: '原话', learned_at: '2026-12-20', last_seen: '2026-12-21' },
   ] };
   const html = render();
-  assert.match(html, /1 个在用/);
+  assert.match(html, /1 个/);
   assert.match(html, /&lt;b&gt;梗/);
-  assert.doesNotMatch(html, /<b>梗/);
-  assert.match(html, /过期了/);
+  assert.doesNotMatch(html, /<b>梗|<i>生词/);
+  assert.match(html, /今晚要查/);
   api.state.memes = { blocked: '学梗没开', memes: [] };
   assert.match(render(), /学梗没开/);
   api.state.memes = {};

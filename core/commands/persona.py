@@ -1,10 +1,7 @@
 """性格演化和兴趣：查看、手动编辑、删除、回滚。"""
 from __future__ import annotations
 
-from datetime import datetime
-
 from astrbot.api import logger
-from ..domain.personality import meme_is_active
 
 
 async def personality(app, event):
@@ -49,16 +46,11 @@ async def personality(app, event):
         for i, o in enumerate(opinions, 1): lines.append(f"  {i}. {o}")
     ref = evo.get("last_reflection", "")
     if ref: lines.append(f"\n💭 最近反思：{ref}")
-    memes = [
-        item for item in evo.get("memes", [])
-        if meme_is_active(item, datetime.now().strftime("%Y-%m-%d"))
-    ]
-    if memes:
-        lines.append("【近期低频表达】")
-        for item in memes:
-            lines.append(
-                f"  · {item.get('phrase', '')}（至 {item.get('expires_at', '')}）"
-            )
+    learned = app.word_book.state()["learned"]
+    if learned:
+        lines.append("【学会的梗】")
+        for item in learned[-10:]:
+            lines.append(f"  · {item['word']}：{item.get('meaning', '')}")
     lines.append(
         f"\n📅 上次演化：{evo.get('last_evolve') or '从未'} | "
         f"版本：v{evo.get('version',0)} | 可回滚快照：{len(evo.get('history', []))}"

@@ -32,6 +32,7 @@ from .domain.summary_archive import SummaryArchive
 from .domain.taste import Taste
 from .domain.user_profiles import UserProfiles
 from .domain.profile_candidates import ProfileCandidates
+from .domain.word_book import WordBook
 from .domain.self_memory import SelfMemories
 from .domain.video_discovery import VideoDiscovery
 from .domain.video_watch import VideoWatch
@@ -63,6 +64,7 @@ from .features._private_lookup import PrivateLookup
 from .features._bili_lookups import BiliLookups
 from .features._private_safety import PrivateSafety
 from .features.personality_evolution import PersonalityEvolution
+from .features.word_lookup import WordLookup
 from .features.private_poll import PrivatePoll
 from .features.private_reply import PrivateReply
 from .features.proactive_browse import ProactiveBrowse
@@ -186,6 +188,8 @@ def assemble(bot):
     bot.dynamic_log = DynamicLog(bot.activity_logs.dynamic)
     bot.personality = Personality(bot.states.personality)
     bot.personality_evolution = PersonalityEvolution(bot)
+    bot.word_book = WordBook(bot.states.word_book, lambda: bot.settings)
+    bot.word_lookup = WordLookup(bot)
     bot.mood = Mood(bot.states.mood, lambda: bool(bot.settings.get("ENABLE_MOOD")))
     bot.dependencies = Dependencies(bot)
     bot.yt_dlp_updater = YtDlpUpdater(bot, JsonFile(os.path.join(DATA_DIR, "ytdlp_update.json")))

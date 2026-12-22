@@ -71,7 +71,8 @@ async def consolidation(app, event):
     yield event.plain_result("🌙 开始手动清算...")
     try:
         summary = await app.memory_consolidation().run_daily()
-        yield event.plain_result(f"🌙 清算完成\n{summary}")
+        words = await app.word_lookup.run_safe()
+        yield event.plain_result(f"🌙 清算完成\n{summary}" + (f"\n📖 {words}" if words else ""))
     except Exception as e:
         yield event.plain_result(f"❌ 清算失败: {e}")
 

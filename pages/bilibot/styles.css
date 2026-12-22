@@ -1557,3 +1557,61 @@ button:disabled { cursor: wait; opacity: .58; transform: none !important; }
 .advanced-fields[open] > summary::before { transform: rotate(90deg); }
 .advanced-fields > summary:hover { color: var(--accent-strong); }
 .advanced-fields > .field-stack > .config-field:first-child { border-top: 0; }
+
+/* 2026-12 排版：每页的卡片间距统一由外层给，卡片自己不再各留各的外边距 */
+.app-shell:not(.creator-mode) .content:has(> .card, > .bot-card) { display: flex; flex-direction: column; gap: 16px; }
+.app-shell:not(.creator-mode) .content:has(> .card, > .bot-card) > * { flex: none; margin-top: 0; margin-bottom: 0; }
+.content > .page-head { min-height: 0; }
+
+/* 统计卡片按内容高，不留空 */
+.metric-card { min-height: 0; padding: 14px 16px; box-shadow: none; }
+.metric-card > strong { margin-top: 8px; font-size: 24px; }
+.metric-card > p { min-height: 0; margin: 3px 0 0; }
+.metric-card .metric-meter { padding-top: 8px; }
+.metrics-grid.is-compact .metric-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; }
+.metrics-grid.is-compact .metric-card > strong { margin: 0; font-size: 20px; }
+.metrics-grid.is-compact .metric-card > p { grid-column: 1 / -1; margin: 0; }
+
+/* 整条的面板和普通卡片长一样 */
+.activity-panel, .security-hero { min-height: 0; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: none; }
+.security-hero > span { width: 46px; height: 46px; }
+.security-hero > span .gicon { width: 22px; height: 22px; }
+.security-hero h2 { font-size: 17px; }
+
+/* 日程列表从上往下排，不撑满 */
+.event-list { align-content: start; }
+.selected-event { min-height: 0; }
+
+.overview-lower { align-items: stretch; }
+.later-list { margin: 12px 0 10px 22px; padding: 0; display: grid; gap: 8px; list-style: none; }
+.later-list li { display: flex; gap: 12px; color: var(--muted); font-size: 13.5px; }
+.later-list b { min-width: 42px; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.content .capability-grid { margin: 0; }
+.capability-copy strong + .capability-dependency { margin-left: 6px; }
+.two-column:not(:has(*)) { display: none; }
+
+.section-head + .advanced-fields { margin-top: 0; border-top: 0; }
+.interest-config-layout { align-items: start; }
+.interest-config-layout .interest-snapshot { height: auto; }
+
+.meme-note { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+.meme-word { display: inline-block; margin: 0 6px 4px 0; padding: 2px 8px; border-radius: 6px; color: var(--accent-strong); background: var(--accent-soft); }
+.meme-list { margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.meme-item { min-width: 0; padding: 12px 14px; display: grid; align-content: start; gap: 4px; border: 1px solid var(--line); border-radius: var(--radius-md); overflow-wrap: anywhere; }
+.meme-item h3 { margin: 0; color: var(--text-strong); font-size: 14.5px; }
+.meme-item p { margin: 0; color: var(--text); font-size: 13.5px; line-height: 1.55; }
+.meme-item small { color: var(--muted); font-size: 12.5px; }
+
+@media (max-width: 680px) {
+  .app-shell:not(.creator-mode) .content:has(> .card, > .bot-card) { gap: 12px; }
+  .meme-list { grid-template-columns: minmax(0, 1fr); }
+  .activity-panel, .security-hero { padding: 16px; }
+  /* 功能卡片在手机上排成一行：图标、文字、开关，设置按钮在下面 */
+  .capability-card { position: relative; padding: 12px 64px 12px 56px; }
+  .capability-top { position: static; }
+  .capability-icon { position: absolute; left: 12px; top: 12px; }
+  .capability-top > :last-child { position: absolute; right: 12px; top: 14px; }
+  .capability-copy { padding-top: 0; }
+  .capability-settings { width: fit-content; min-height: 30px; margin-top: 8px; padding: 0 10px; }
+}

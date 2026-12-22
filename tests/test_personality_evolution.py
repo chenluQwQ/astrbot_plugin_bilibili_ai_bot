@@ -67,14 +67,11 @@ class _ProbeFile:
 
 class PersonalityProbe(BaseParts):
     models = itself
-    web_search = itself
     settings = SettingsAccessor()
 
     def __init__(self, *, daily_days=0, responses=None, config=None):
         self.config = {
             "ENABLE_PERSONALITY_EVOLUTION": True,
-            "ENABLE_MEME_LEARNING": False,
-            "ENABLE_WEB_SEARCH": False,
             "EVOLVE_MIN_DATA_DAYS": 3,
             **(config or {}),
         }
@@ -88,7 +85,6 @@ class PersonalityProbe(BaseParts):
         self.personality_evolution = PersonalityEvolution(self)
         self.responses = list(responses or [])
         self.llm_calls = 0
-        self.web_queries = []
 
     @staticmethod
     def _daily_records(count):
@@ -125,13 +121,6 @@ class PersonalityProbe(BaseParts):
         self.llm_calls += 1
         return self.responses.pop(0) if self.responses else None
 
-    async def _web_search(self, query):
-        self.web_queries.append(query)
-        return "这是已核验的梗解释"
-
-    async def _get_embedding(self, _text):
-        return None
-
 
 def _evolution_reply(
     *, decision="update", state="最近比较安静", reflections=None
@@ -145,7 +134,6 @@ def _evolution_reply(
             "recent_reflections": list(reflections or []),
         },
         "reflection": "这周更留意具体片段了",
-        "meme_candidates": [],
     }, ensure_ascii=False)
 
 
@@ -302,61 +290,6 @@ class PersonalityEvolutionTests(unittest.IsolatedAsyncioTestCase):
             probe.files[PERSONALITY_FILE]["dynamic_block"]["recent_reflections"],
             [],
         )
-
-    async def test_meme_candidates_need_two_grounded_examples_and_merge_aliases(self):
-        probe = PersonalityProbe()
-        source = "这个结尾绝绝子。雾号真的绝绝子。只有一次破防了。"
-        candidates = [
-            {
-                "phrase": "绝绝子", "aliases": [],
-                "evidence": ["这个结尾绝绝子", "雾号真的绝绝子"],
-                "contexts": ["夸张赞叹"],
-            },
-            {
-                "phrase": "绝绝子！", "aliases": ["绝绝子"],
-                "evidence": ["这个结尾绝绝子", "雾号真的绝绝子"],
-                "contexts": ["熟人玩笑"],
-            },
-            {
-                "phrase": "破防了", "aliases": [],
-                "evidence": ["只有一次破防了"], "contexts": ["感动"],
-            },
-        ]
-
-        merged = await probe.personality_evolution.merge_grounded_meme_candidates(candidates, source)
-
-        self.assertEqual(len(merged), 1)
-        self.assertEqual(merged[0]["phrase"], "绝绝子")
-        self.assertGreaterEqual(merged[0]["evidence_count"], 2)
-
-    async def test_meme_prompt_is_expiring_contextual_and_low_frequency(self):
-        probe = PersonalityProbe()
-        probe.files[PERSONALITY_FILE] = {
-            "memes": [{
-                "phrase": "绝绝子", "meaning": "夸张赞叹",
-                "contexts": ["轻松夸奖"], "avoid": "严肃争论",
-                "expires_at": (datetime.now() + timedelta(days=7)).strftime("%Y-%m-%d"),
-            }]
-        }
-
-        self.assertEqual(probe.personality.prompt(""), "")
-        prompts = [probe.personality.prompt(f"测试语境{i}") for i in range(200)]
-        exposed = [prompt for prompt in prompts if "绝绝子" in prompt]
-
-        self.assertGreater(len(exposed), 0)
-        self.assertLess(len(exposed), 60)
-        self.assertTrue(all("不改变核心人设" in prompt for prompt in exposed))
-
-    async def test_evolution_parser_rejects_unbounded_candidate_count(self):
-        probe = PersonalityProbe()
-        value = json.loads(_evolution_reply())
-        value["meme_candidates"] = [{
-            "phrase": "只有一个", "aliases": [],
-            "evidence": ["a", "b"], "contexts": [],
-        }]
-
-        with self.assertRaisesRegex(ValueError, "meme_candidates_count_mismatch"):
-            parse_weekly_evolution(json.dumps(value, ensure_ascii=False))
 
 
 class ManualEditTests(unittest.TestCase):
