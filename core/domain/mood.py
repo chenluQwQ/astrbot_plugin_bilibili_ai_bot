@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from astrbot.api import logger
 import random
+import re
 from datetime import datetime
 from typing import Callable
 
@@ -70,6 +71,12 @@ class Mood:
         mood, prompt = random.choice(MOODS)
         self._file.write({"date": today, "mood": mood, "mood_prompt": prompt})
         logger.info(f"[BiliBot] 🌅 今天的心情：{mood}")
+
+    @classmethod
+    def festival_name(cls) -> str:
+        """今天是什么节，只要名字（「春节」）；不是节日返回空串。"""
+        found = re.match(r"今天是(.+?)[！，。]", cls.festival())
+        return found.group(1) if found else ""
 
     @staticmethod
     def festival() -> str:

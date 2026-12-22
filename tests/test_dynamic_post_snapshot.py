@@ -359,7 +359,7 @@ def _normalize(value):
     text = re.sub(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", "<TIME>", text)
     text = re.sub(r"\d{4}-\d{2}-\d{2}", "<DATE>", text)
     text = re.sub(r"\d{2}-\d{2}看的", "<MM-DD>看的", text)
-    text = re.sub(r"现在是(深夜/凌晨|上午|下午|晚上)", "现在是<时段>", text)
+    text = re.sub(r"现在是\d+月\d+日 星期. \d\d:\d\d，(深夜|早上|上午|中午|下午|傍晚|晚上)", "现在是<时段>", text)
     return json.loads(text)
 
 
