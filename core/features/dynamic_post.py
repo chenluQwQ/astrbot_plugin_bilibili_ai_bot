@@ -28,11 +28,22 @@ from ..content_protocol import (
 )
 from ..domain._memory_tags import POSTED_DYNAMIC, VIDEO, tag
 from ..domain.dynamic_ideas import DYNAMIC_KEY_PREFIX, EXTERNAL_SOURCES, FOLLOWED_DYNAMIC, KINDS, REPOST, DynamicIdeas
+from ..domain.dynamic_repeat import COMPARE_RECENT, literal_repeat, parse_same, same_prompt
 from ..infra.host_view import HostView
 from ..infra.image_gen import ImageGen
 from ..runtime import ActionRequest, EventPriority
 from ..security import redact_outbound, wrap_untrusted
 from ..infra.search import web_search_ready
+
+
+_WEEKDAYS = "一二三四五六日"
+_PERIODS = ((5, "深夜"), (9, "早上"), (11, "上午"), (13, "中午"), (17, "下午"), (19, "傍晚"), (24, "晚上"))
+
+
+def clock_hint(now):
+    """「现在是12月22日 星期二 14:35，下午」：日常要写得和这个点对得上。"""
+    period = next(name for end, name in _PERIODS if now.hour < end)
+    return f"现在是{now.month}月{now.day}日 星期{_WEEKDAYS[now.weekday()]} {now:%H:%M}，{period}"
 
 
 class DynamicPost(HostView):
@@ -79,10 +90,16 @@ class DynamicPost(HostView):
         if after_round and not ideas:
             logger.info("[BiliBot] 这一轮想说的都已经发过或作废了，跳过")
             return
-        if not self._admitted(human_initiated, after_round, bool(ideas)):
+        festival = self.festival_due()
+        if not self._admitted(human_initiated, after_round, bool(ideas), festival):
             return
+        if festival:
+            # 节日先发节日的；池子里的留着，下次再说
+            logger.info(f"[BiliBot] 🎉 今天是{festival}，先发节日的")
+            ideas, fresh, after_round = [], (), False
         logger.info(f"[BiliBot] 🤔 正在想要发什么...（池子里 {len(ideas)} 条想法）")
-        content = await self._write(human_initiated=human_initiated, after_round=after_round, ideas=ideas, fresh=fresh)
+        content = await self._write(human_initiated=human_initiated, after_round=after_round, ideas=ideas, fresh=fresh,
+                                    festival=festival)
         if not content:
             logger.error("[BiliBot] ❌ 生成动态内容失败")
             return
@@ -96,6 +113,13 @@ class DynamicPost(HostView):
         idea = next((item for item in ideas if item["id"] == content.get("idea")), None)
         if idea:
             logger.info(f"[BiliBot] 💡 用了池子里的想法 #{idea['id']}（{idea['kind']}）：{idea['title'][:30]}")
+        if not (idea and idea["kind"] == REPOST):
+            repeated = await self._repeats(text, ask_model=not festival)
+            if repeated:
+                logger.info(f"[BiliBot] 🔂 这条和发过的是一回事，不发。准备发：{text[:40]}｜发过：{repeated[:40]}")
+                if idea:
+                    self._pool_call("drop", idea["id"], "和发过的动态重复")
+                return
         external = bool(idea and idea["source"] in EXTERNAL_SOURCES)
         if external and idea.get("link") and idea["link"] not in text:
             text = f"{text}\n{idea['link']}"
@@ -117,6 +141,8 @@ class DynamicPost(HostView):
         entry = {"time": datetime.now().strftime("%Y-%m-%d %H:%M"), "text": text,
                  "has_image": image_sent, "image": image if image_sent else "none",
                  "image_prompt": image_prompt if image_sent else ""}
+        if festival:
+            entry["festival"] = festival
         if post_state.get("id"):
             entry["posted_id"] = post_state["id"]
         if unknown:
@@ -191,13 +217,18 @@ class DynamicPost(HostView):
         if self.dynamic_log.has_key(key):
             logger.info(f"[BiliBot] 已经为 {key} 发过动态，不放进池子")
             return None
+        link = str(idea.get("link") or "").rstrip("/")
+        if link and (self.dynamic_log.has_link(link) or any(
+                str(item.get("link") or "").rstrip("/") == link for item in self._pool_call("pending") or [])):
+            logger.info(f"[BiliBot] 这个链接发过或已经在池子里，不再放：{link[:80]}")
+            return None
         return self._pool_call("add", **idea)
 
     def _offered_ideas(self, fresh=()):
         """交给模型挑的想法：刚看完的在前，其余按新到旧；已经发过动态的、设置改了以后不该再发的顺手作废。"""
         offered = []
         for item in self._pool_call("pending") or []:
-            if self.dynamic_log.has_key(item["key"]):
+            if self.dynamic_log.has_key(item["key"]) or self.dynamic_log.has_link(item.get("link")):
                 self._pool_call("drop", item["id"], "已经为它发过动态")
                 continue
             unwanted = self._idea_unwanted(item)
@@ -263,8 +294,27 @@ class DynamicPost(HostView):
             logger.error(f"[BiliBot] 动态池子 {method} 出错（不影响别的）: {exc}")
             return None
 
+    async def _repeats(self, text, ask_model=True):
+        """和最近发过的说的是一回事时返回那条旧的，不是返回空串。"""
+        recent = self.dynamic_log.comparable_texts(COMPARE_RECENT)
+        if not recent:
+            return ""
+        found = literal_repeat(text, recent)
+        if found or not ask_model:
+            return found
+        try:
+            return parse_same(await self.models._llm_call(same_prompt(text, recent), max_tokens=40), recent)
+        except Exception as exc:
+            logger.warning(f"[BiliBot] 动态查重没查成，当不重复处理: {exc}")
+            return ""
+
+    def festival_due(self):
+        """今天是节日、节日动态还没发时返回节日名。"""
+        name = self.mood.festival_name()
+        return "" if not name or self.dynamic_log.festival_posted() else name
+
     # ── 能不能发 ──
-    def _admitted(self, human_initiated, after_round, has_ideas):
+    def _admitted(self, human_initiated, after_round, has_ideas, festival=""):
         """三条路：看完一轮（只看当日上限）、定时（最短间隔加发布意愿）、主人命令（只看当日上限）。
 
         超了上限的想法不丢，留在池子里等明天或下个时刻。
@@ -274,6 +324,9 @@ class DynamicPost(HostView):
         if limit and posts_today >= limit:
             logger.info(f"[BiliBot] 今天已发 {posts_today} 条动态（上限 {limit}），跳过；池子里的留着")
             return False
+        if festival and self._post_chance():
+            # 节日一年就一天，不等间隔、不掷概率；发布意愿设成 0 的照旧不自动发
+            return True
         if not human_initiated and not after_round:
             # 定时时刻只是一次可能的机会：先按概率决定这次要不要想，
             # 避免每天固定一条。池子里攒着想说的就不掷这一下，发不发仍由模型定。
@@ -310,7 +363,8 @@ class DynamicPost(HostView):
             return 1
 
     def post_due(self):
-        return self.dynamic_log.interval_passed(self._min_interval_days())
+        """到间隔了没有；节日动态还没发的那天不看间隔，每日计划才会给动态留时间。"""
+        return bool(self.festival_due()) or self.dynamic_log.interval_passed(self._min_interval_days())
 
     def _scheduled_chance(self):
         """定时机会的发布概率：到了能发的那天是设置的概率，之后每多一天没发再加一次，加到 100 为止。
@@ -394,6 +448,8 @@ class DynamicPost(HostView):
                 continue
             title = str(item.get("title", ""))[:60]
             review = str(item.get("review") or item.get("comment") or "").strip()[:160]
+            if self.dynamic_log.has_video(item.get("bvid") or "-") or self.dynamic_log.mentions(title):
+                continue  # 发过动态的不再当素材，不然会换个说法再发一遍
             if title and review and review not in {"评价失败", "没什么感觉", "未知"} and item.get("analysis_basis") != "metadata":
                 reasons.append(f"[{str(item.get('time', ''))[:10]}] 视频《{title}》：{review}；内容：{str(item.get('content_summary', ''))[:180]}")
             if len(reasons) >= 4:
@@ -410,6 +466,10 @@ class DynamicPost(HostView):
             # 只比较 rpid == "dynamic" 会让刚发过的动态重新变成素材。
             if (str(item.get("thread_id") or "").strip() == "dynamic"
                     or str(item.get("rpid") or "").startswith("dynamic_")):
+                continue
+            bvid = str(item.get("bvid") or "") or str(item.get("thread_id") or "").removeprefix("video:")
+            if (POSTED_DYNAMIC in (item.get("tags") or ()) or self.dynamic_log.has_video(bvid or "-")
+                    or self.dynamic_log.mentions(item.get("video_title"))):
                 continue
             text = str(item.get("text") or "").strip()[:220]
             if text:
@@ -428,7 +488,7 @@ class DynamicPost(HostView):
                 for key in ("video_highlights", "bangumi_highlights"):
                     highlights = structured.get(key, [])
                     for item in highlights[:2] if isinstance(highlights, list) else []:
-                        if isinstance(item, dict) and item.get("title"):
+                        if isinstance(item, dict) and item.get("title") and not self.dynamic_log.mentions(item["title"]):
                             reasons.append(f"近期观看回顾：{str(item.get('title'))[:60]}；{str(item.get('review') or item.get('summary') or '')[:120]}")
                 break
         return [redact_outbound(re.sub(r"\s+", " ", item), internal=False)[0] for item in reasons[:6]]
@@ -502,7 +562,7 @@ class DynamicPost(HostView):
         return (f"\n最近 {len(recent)} 条动态里有 {about} 条在说看过的视频或番剧。"
                 "这次可以先想想【可以写什么】里别的类型，池子里的想法不用也行。")
 
-    async def _write(self, human_initiated=False, after_round=False, ideas=(), fresh=()):
+    async def _write(self, human_initiated=False, after_round=False, ideas=(), fresh=(), festival=""):
         # 动态是公开的：按主动行为的读者过滤，私信里记的不进来
         perm = format_numbered(self.states.permanent_memory.read([]), "proactive")
         perm_section = ""
@@ -511,18 +571,10 @@ class DynamicPost(HostView):
         history_section = ""
         recent_dynamics = self.dynamic_log.recent_texts(10)
         if recent_dynamics:
-            history_section = "\n【最近发过的动态】\n" + "\n".join([f"- {d[:50]}..." if len(d) > 50 else f"- {d}" for d in recent_dynamics])
+            history_section = "\n【最近发过的动态】\n" + "\n".join([f"- {d[:150]}..." if len(d) > 150 else f"- {d}" for d in recent_dynamics])
         history_section += self._media_heavy_note()
         now = datetime.now()
-        hour = now.hour
-        if hour < 6:
-            time_hint = "现在是深夜/凌晨"
-        elif hour < 12:
-            time_hint = "现在是上午"
-        elif hour < 18:
-            time_hint = "现在是下午"
-        else:
-            time_hint = "现在是晚上"
+        time_hint = clock_hint(now)
         custom_topics = self.settings.get("DYNAMIC_TOPICS")
         topics = custom_topics if custom_topics and isinstance(custom_topics, list) else DEFAULT_DYNAMIC_TOPICS
         topics = [str(item).strip() for item in topics if str(item).strip()]
@@ -536,7 +588,9 @@ class DynamicPost(HostView):
         mood, mood_reason = self.mood.today()
         grounding = await self.grounding_context()
         grounding_text = wrap_untrusted("\n".join(f"- {item}" for item in grounding) or "近期没有足够具体的活动素材", "public_activity_memory")
-        if after_round:
+        if festival:
+            trigger = f"今天是{festival}，发一条过节的"
+        elif after_round:
             trigger = "刚看完一轮视频，有想说的"
         elif human_initiated:
             trigger = "管理员刚刚手动要求发动态"

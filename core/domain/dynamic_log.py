@@ -39,6 +39,28 @@ class DynamicLog:
         """池子里的想法（BV 号或 ``ep:`` 番剧集）发过没有；旧日志只有 ``bvid``。"""
         return bool(key) and any(key in (item.get("bvid"), item.get("idea_key")) for item in self.entries())
 
+    def has_link(self, link: str) -> bool:
+        """这个站外链接发过没有（同一条新闻，换个关键词或隔天再搜到，编号会变，链接不变）。"""
+        link = str(link or "").rstrip("/")
+        return bool(link) and any(str(item.get("link") or "").rstrip("/") == link for item in self.entries())
+
+    def mentions(self, title: str) -> bool:
+        """有没有哪条动态是为这个标题的视频、番剧发的，或正文里提到了它。日报、周报什么都提，不算。"""
+        title = str(title or "").strip()
+        return len(title) >= 2 and any(
+            item.get("video_title") == title[:80] or (len(title) >= 4 and title in str(item.get("text") or ""))
+            for item in self.entries() if not (item.get("weekly") or item.get("daily_summary")))
+
+    def comparable_texts(self, count: int) -> list[str]:
+        """查重用的最近几条正文；日报、周报把一天的事都说一遍，拿来比什么都像重复，不算。"""
+        return [item["text"] for item in self.entries()
+                if item.get("text") and not (item.get("weekly") or item.get("daily_summary"))][-count:]
+
+    def festival_posted(self) -> bool:
+        """今天的节日动态发过没有。"""
+        today = datetime.now().strftime("%Y-%m-%d")
+        return any(item.get("festival") for item in self._log.on_day(today))
+
     def days_since_last_post(self) -> int | None:
         """离最近一条算数的动态过了几天（今天发的是 0）；没发过返回 None。"""
         today = datetime.now().date()

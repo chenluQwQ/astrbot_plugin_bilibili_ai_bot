@@ -25,6 +25,10 @@ class LegacyRoles(_Forward):
 class LegacyMood(_Forward):
     NAMES = {"today": "_get_today_mood", "festival": "_get_festival_prompt", "settle": "_settle_today_mood"}
 
+    def festival_name(self):
+        """测试那天正好是节日也不影响结果；要测节日的自己换掉。"""
+        return ""
+
 
 class LegacyProfiles(_Forward):
     NAMES = {

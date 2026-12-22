@@ -273,6 +273,7 @@ class PostingAndRatingTests(unittest.IsolatedAsyncioTestCase):
     async def test_post_interval_survives_restart(self):
         bot = Bot()
         bot.config["DYNAMIC_MIN_INTERVAL_DAYS"] = 3
+        bot.mood = types.SimpleNamespace(festival_name=lambda: "")
         now = datetime.now()
         history = [{"time": (now - timedelta(days=2)).strftime("%Y-%m-%d %H:%M")}]
         bot.files[config.DYNAMIC_LOG_FILE] = history
