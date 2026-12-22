@@ -414,7 +414,7 @@ async def handle_delete_dynamic(plugin: Any):
         if not _DATE.fullmatch(day) or not ref:
             return _failure("参数无效")
         app = app_of(plugin)
-        log = app.dynamic_log
+        log = app.posted_dynamics
         entry = log.find(day, ref)
         if entry is None:
             return _failure("没找到这条动态的记录", 404)

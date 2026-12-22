@@ -76,6 +76,8 @@ def fake_host(*, cookie=(True, "ok"), has_cookie=True):
     host.layered_runtime = _AsyncService(log, "layered_runtime")
     host.event_runtime = _AsyncService(log, "event_runtime")
     host.yt_dlp_updater = types.SimpleNamespace(cancel=lambda: log.append("yt_dlp.cancel"))
+    host.dependencies = types.SimpleNamespace(
+        start=lambda: log.append("dependencies.start"), cancel=lambda: log.append("dependencies.cancel"))
     host.app = types.SimpleNamespace(tool_watch_jobs={}, tool_watch_followup_tasks=set(),
                                      extension_registry=_AsyncService(log, "extensions"))
     for name in ("_proactive_task", "_dynamic_task", "_bangumi_task", "_special_follow_task",
@@ -119,14 +121,14 @@ async def lifecycle_trace(host, runner):
 
 
 EXPECTED = [
-    "backup_data_dir", "open_activity_runs", "dynamic_ideas.open",
+    "dependencies.start", "backup_data_dir", "open_activity_runs", "dynamic_ideas.open",
     "layered_runtime.open", "init_memory", "init_seen_videos", "check_cookie",
     "ensure_buvid", "mark_overdue", "main_loop", "running=True",
     "cancel_comment_inspections", "share_session.reset", "private_poll.reset",
     "activity_cancelled=True running=False",
     "ensure_buvid", "mark_overdue", "main_loop",
     "cancel_comment_inspections", "share_session.reset", "private_poll.reset",
-    "yt_dlp.cancel", "extensions.close", "event_runtime.close", "layered_runtime.close",
+    "yt_dlp.cancel", "dependencies.cancel", "extensions.close", "event_runtime.close", "layered_runtime.close",
     "close_activity_runs", "dynamic_ideas.close", "cleanup_temp_files",
     "running=False",
 ]

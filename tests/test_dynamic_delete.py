@@ -13,6 +13,7 @@ from test_webui_interest import _install_astrbot_stub
 
 _install_astrbot_stub()
 
+from core.app import BotApp
 from core.domain.dynamic_log import DynamicLog
 from core.infra.bili.dynamics import _keep_id
 from core.runtime import EventRuntime, WriteResultUnknownError
@@ -103,9 +104,11 @@ class DeleteDynamicTests(unittest.IsolatedAsyncioTestCase):
             self.searches.append(text)
             return list(self.space.get(text, []))
 
-        app = types.SimpleNamespace(dynamic_log=self.log, event_runtime=EventRuntime(),
-                                    delete_dynamic=delete_dynamic, find_own_dynamics=find_own_dynamics)
-        self.plugin = types.SimpleNamespace(app=app)
+        # 用真的 BotApp：假 app 上的名字和真的对不上时测不出来
+        self.plugin = types.SimpleNamespace(
+            dynamic_log=self.log, event_runtime=EventRuntime(),
+            bili_dynamics=types.SimpleNamespace(_delete_dynamic=delete_dynamic, find_own_dynamics=find_own_dynamics))
+        self.plugin.app = BotApp(self.plugin)
 
     async def _delete(self, ref):
         _post({"date": TODAY, "ref": ref})

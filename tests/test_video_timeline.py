@@ -25,10 +25,19 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(out["timeline"], [(310.0, "a"), (598.0, "b")])
 
     def test_mixed_seconds_rejected_with_numbers(self):
-        with self.assertRaisesRegex(VideoTimelineError, r"timeline_at_outside_segment.*at=400.*300\+300s"):
-            parse_segment_watch(raw([{"at": 10, "text": "a"}, {"at": 400, "text": "b"}]), offset=300, length=300)
+        with self.assertRaisesRegex(VideoTimelineError, r"timeline_at_outside_segment.*at=480.*300\+300s"):
+            parse_segment_watch(raw([{"at": 10, "text": "a"}, {"at": 480, "text": "b"}]), offset=300, length=300)
         with self.assertRaisesRegex(VideoTimelineError, "timeline_at_outside_segment"):
-            parse_segment_watch(raw([{"at": 200, "text": "a"}]), offset=0, length=120)
+            parse_segment_watch(raw([{"at": 200, "text": "a"}, {"at": 275, "text": "b"}]), offset=0, length=120)
+
+    def test_minutes_and_seconds_written_as_digits(self):
+        """96 秒的视频写了 130：是 1:30。整段都能这样读才换算。"""
+        out = parse_segment_watch(raw([{"at": 5, "text": "a"}, {"at": 45, "text": "b"}, {"at": 130, "text": "c"}]), offset=0, length=96)
+        self.assertEqual(out["timeline"], [(5.0, "a"), (45.0, "b"), (90.0, "c")])
+
+    def test_few_outside_entries_dropped(self):
+        out = parse_segment_watch(raw([{"at": 5, "text": "a"}, {"at": 75, "text": "b"}, {"at": 130, "text": "c"}]), offset=0, length=96)
+        self.assertEqual(out["timeline"], [(5.0, "a"), (75.0, "b")])
 
     def test_code_fence_accepted(self):
         out = parse_segment_watch("```json\n" + raw([{"at": 1, "text": "a"}]) + "\n```")

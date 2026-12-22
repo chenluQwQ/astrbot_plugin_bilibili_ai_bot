@@ -97,6 +97,11 @@ class BotApp(HostView):
     def replied_comments(self):
         return self._host.replied_comments
 
+    @property
+    def posted_dynamics(self):
+        """发过的动态（``DynamicLog``），删动态要按条找、改；只看列表用 ``dynamic_log()``。"""
+        return self._host.dynamic_log
+
     def preferences(self):
         return Preferences(self._host)
 

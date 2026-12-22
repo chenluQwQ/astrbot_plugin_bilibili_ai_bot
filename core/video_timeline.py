@@ -132,16 +132,33 @@ def clock(seconds: float) -> str:
 AT_SLACK = 5
 
 
+def _clock_digits(entries: list) -> list | None:
+    """把 130 读成 1:30（90 秒）；有一条不像分秒（后两位到了 60、带小数）就返回 None。"""
+    if any(at != int(at) or at % 100 >= 60 for at, _ in entries):
+        return None
+    return [(at // 100 * 60 + at % 100, text) for at, text in entries]
+
+
 def _to_video_seconds(entries: list, offset: float, length: float | None) -> list:
     """这段里的秒数换成原视频里的秒数。
 
     提示词里写了这段在原视频的哪一截，模型有时直接填原视频的秒数（第 2 段写 310 而不是 10）。
-    全部条目都落在这一截里就照原视频秒数收；有的在这段里、有的超出，说不清是哪种，整段作废。
+    全部条目都落在这一截里就照原视频秒数收。
+
+    模型有时把 1:30 写成 130：全部条目都能这样读、读完都落在这段里，就按分秒换算。
+    都对不上时，超出的不到一半就只丢超出的那几条；一半以上都超出，说不清写的是什么，整段作废。
     """
-    if length is None or all(at <= length + AT_SLACK for at, _ in entries):
+    if length is None:
         return [(at + offset, text) for at, text in entries]
-    if offset > 0 and all(offset - AT_SLACK <= at <= offset + length + AT_SLACK for at, _ in entries):
-        return [(max(at, offset), text) for at, text in entries]
+    for candidate in (entries, _clock_digits(entries)):
+        if candidate and all(at <= length + AT_SLACK for at, _ in candidate):
+            return [(at + offset, text) for at, text in candidate]
+        if candidate and offset > 0 and all(
+                offset - AT_SLACK <= at <= offset + length + AT_SLACK for at, _ in candidate):
+            return [(max(at, offset), text) for at, text in candidate]
+    inside = [(at + offset, text) for at, text in entries if at <= length + AT_SLACK]
+    if len(inside) * 2 > len(entries):
+        return inside
     latest = max(at for at, _ in entries)
     raise VideoTimelineError(
         "timeline_at_outside_segment",
@@ -151,7 +168,7 @@ def _to_video_seconds(entries: list, offset: float, length: float | None) -> lis
 
 def parse_segment_watch(raw: str, offset: float = 0.0, length: float | None = None, *,
                         with_comment: bool = False) -> dict[str, Any]:
-    """校验一段的输出；秒数换成原视频里的秒数。超出这段长度的条目算模型编的，整段作废（全写成原视频秒数的照收，见 ``_to_video_seconds``）；
+    """校验一段的输出；秒数换成原视频里的秒数。秒数超出这段的怎么办见 ``_to_video_seconds``；
     字数超过建议照收，超过 ``SEGMENT_TEXT_LIMIT`` 才抽条目或截断，不作废。
 
     ``with_comment``：这段还要顺便写评论。评论格式不对只丢评论（``comment`` 为 None），记录照收；
