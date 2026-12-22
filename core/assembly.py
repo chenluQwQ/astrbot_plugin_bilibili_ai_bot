@@ -99,6 +99,7 @@ from .infra.search import WebSearch
 from .infra.summary_image import SummaryImage
 from .infra.vision import Vision
 from .infra.video_files import VideoFiles
+from .infra.dependencies import Dependencies
 from .infra.ytdlp_update import YtDlpUpdater
 from .layered_runtime import LayeredRuntime
 from .lifecycle.now_doing import NowDoing
@@ -186,6 +187,7 @@ def assemble(bot):
     bot.personality = Personality(bot.states.personality)
     bot.personality_evolution = PersonalityEvolution(bot)
     bot.mood = Mood(bot.states.mood, lambda: bool(bot.settings.get("ENABLE_MOOD")))
+    bot.dependencies = Dependencies(bot)
     bot.yt_dlp_updater = YtDlpUpdater(bot, JsonFile(os.path.join(DATA_DIR, "ytdlp_update.json")))
     bot.blocklist = BlockList(
         bot.states.block_log,

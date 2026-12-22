@@ -23,7 +23,7 @@ MAIN_TASK_NAME = "astrbot_plugin_bilibili_ai_bot.main_loop"
 class Runner(HostView):
     HOST_API = frozenset({
         "_bangumi_task", "_consolidation", "_dynamic_task", "_dynamic_watch_task", "_proactive_task",
-        "_running", "_special_follow_task", "activities", "activity_logs", "app", "bili_auth", "bili_http", "cache_files", "comment_context", "day_schedules", "event_runtime", "processed_keys", "people", "affection", "memory_docs", "states",
+        "_running", "_special_follow_task", "activities", "activity_logs", "app", "bili_auth", "bili_http", "cache_files", "comment_context", "day_schedules", "dependencies", "event_runtime", "processed_keys", "people", "affection", "memory_docs", "states",
         "layered_runtime", "memories", "memory_startup", "private_inbox", "private_poll",
         "settings", "share_reaction", "share_session", "summaries", "yt_dlp_updater",
     })
@@ -37,6 +37,7 @@ class Runner(HostView):
 
     async def initialize(self):
         """Start background work only after AstrBot has formally activated the plugin."""
+        self.dependencies.start()
         try:
             # 每个版本第一次启动先备份 data/（json + sqlite），在任何迁移之前。
             await asyncio.to_thread(backup_data_dir, DATA_DIR, PLUGIN_VERSION, LAYERED_DB_FILE)
@@ -208,6 +209,7 @@ class Runner(HostView):
     async def terminate(self):
         await self.stop()
         self.yt_dlp_updater.cancel()
+        self.dependencies.cancel()
         # 分享视频的观看/评价任务会调模型和发消息，停用后不能继续跑。
         for task in list(self.share_reaction._share_reaction_tasks):
             task.cancel()
