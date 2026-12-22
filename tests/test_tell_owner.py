@@ -3,7 +3,7 @@ import json
 import types
 import unittest
 from datetime import datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 from test_autonomous_ranges import _install_astrbot_stub
 
@@ -107,11 +107,13 @@ class CommentHookTests(unittest.IsolatedAsyncioTestCase):
     async def test_ignored_comment_still_reaches_the_owner(self):
         from core.features.comment_reply import CommentReply
         tell = types.SimpleNamespace(maybe_tell=AsyncMock(return_value=True))
-        reply = CommentReply(types.SimpleNamespace(tell_owner=tell))
+        words = types.SimpleNamespace(note=Mock())
+        reply = CommentReply(types.SimpleNamespace(tell_owner=tell, word_book=words))
         reply._ignore_comment = AsyncMock()
         turn = types.SimpleNamespace(mid="42", username="小明", content="离谱评论", path=[])
         note = {"mood": "吐槽", "text": "好离谱"}
-        self.assertFalse(await reply._accept_generated_reply(turn, {"decision": "ignore", "tell_owner": note}))
+        self.assertFalse(await reply._accept_generated_reply(turn, {"decision": "ignore", "tell_owner": note, "unknown_words": ["离谱"]}))
+        words.note.assert_called_once_with(["离谱"], "离谱评论")
         tell.maybe_tell.assert_awaited_once_with(note, uid="42", username="小明", content="离谱评论", channel="comment")
 
 

@@ -67,7 +67,7 @@ class CommentReply(HostView):
         "blocklist", "comment_context", "event_runtime", "replied_comments", "replied_content",
         "reply_aftermath", "reply_gate", "reply_writing", "roles", "schedule_rules", "security_log",
         "settings", "tell_owner",
-        "vision",
+        "vision", "word_book",
     })
 
     def __init__(self, host):
@@ -485,7 +485,8 @@ class CommentReply(HostView):
         return image_desc
 
     async def _accept_generated_reply(self, turn, result):
-        """阶段 12 之后：模型选择不回、或者没生成出合格回复，就在这里结束。想找主人说的不管回不回都先递过去。"""
+        """阶段 12 之后：模型选择不回、或者没生成出合格回复，就在这里结束。想找主人说的、没看懂的词不管回不回都先递过去。"""
+        self.word_book.note((result or {}).get("unknown_words"), turn.content)
         if (result or {}).get("tell_owner"):
             await self.tell_owner.maybe_tell(result["tell_owner"], uid=turn.mid, username=turn.username,
                                              content=turn.content, channel="comment")

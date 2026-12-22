@@ -25,7 +25,7 @@ class Runner(HostView):
         "_bangumi_task", "_consolidation", "_dynamic_task", "_dynamic_watch_task", "_proactive_task",
         "_running", "_special_follow_task", "activities", "activity_logs", "app", "bili_auth", "bili_http", "cache_files", "comment_context", "day_schedules", "dependencies", "event_runtime", "processed_keys", "people", "affection", "memory_docs", "states",
         "layered_runtime", "memories", "memory_startup", "private_inbox", "private_poll",
-        "settings", "share_reaction", "share_session", "summaries", "yt_dlp_updater",
+        "settings", "share_reaction", "share_session", "summaries", "word_lookup", "yt_dlp_updater",
     })
 
     def __init__(self, host):
@@ -282,6 +282,7 @@ class Runner(HostView):
             logger.info(f"[BiliBot] 🌙 日终清算完成:\n{summary}")
         except Exception as e:
             logger.error(f"[BiliBot] 日终清算异常: {e}", exc_info=True)
+        await self.word_lookup.run_safe()
 
     _PROVIDER_READY_TIMEOUT = 15.0
     _PROVIDER_READY_POLL_INTERVAL = 0.5

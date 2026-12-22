@@ -295,13 +295,21 @@ class FlowTests(WithToolFakes, unittest.IsolatedAsyncioTestCase):
         bot.reply_context = types.SimpleNamespace(_build_memory_context=AsyncMock(return_value="已有记忆"))
         bot.reply_writing._relevant_feedback_context = AsyncMock(return_value="")
         bot.mood = types.SimpleNamespace(today=lambda: ("平静", ""), festival=lambda: "")
-        bot.personality = types.SimpleNamespace(prompt=lambda _: "")
+        bot.personality = types.SimpleNamespace(prompt=lambda: "")
         bot._should_search_for_reply = AsyncMock()
         result = await bot.reply_writing._generate_reply("具体问题", "1", "昵称", "t", 123, 1)
         self.assertEqual(result["decision"], "reply")
         bot._should_search_for_reply.assert_not_awaited()
         self.assertEqual(bot.bili_videos._get_video_info.await_count, 1)
         self.assertEqual(bot.tool_loop.calls[0]["event"].session_id, "comment:1")
+
+        # 学过的词出现在评论里：意思进提示词，格式里多一个记生词的字段
+        bot.word_book = types.SimpleNamespace(hint=lambda text: f"【梗】{text}", learning=True)
+        bot.tool_loop.replies = [response()]
+        await bot.reply_writing._generate_reply("甲梗", "1", "昵称", "t", 123, 1)
+        prompt = str(bot.tool_loop.calls[-1])
+        self.assertIn("【梗】甲梗", prompt)
+        self.assertIn("unknown_words", prompt)
 
 
 class InspectionTests(unittest.IsolatedAsyncioTestCase):

@@ -1,11 +1,10 @@
 """近期动态区块（每周演化的结果）：``personality_evolution.json`` 只由这里读写。
 
-核心人设不在这里，这里只有可替换的近期状态、手动维护的习惯和看法、低频梗，以及回滚用的快照。
+核心人设不在这里，这里只有可替换的近期状态、手动维护的习惯和看法，以及回滚用的快照。
 每周怎么演化在 ``features/personality_evolution.py``，它算好结果再交给 ``save``。
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from datetime import datetime
@@ -19,10 +18,8 @@ BLOCK_KEYS = {
     "recent_reflections",
 }
 EVOLUTION_KEYS = {
-    "decision", "dynamic_block", "reflection", "meme_candidates",
+    "decision", "dynamic_block", "reflection",
 }
-MEME_CANDIDATE_KEYS = {"phrase", "aliases", "evidence", "contexts"}
-MEME_RESULT_KEYS = {"phrase", "meaning", "contexts", "avoid", "expires_days"}
 
 # 手动编辑命令的类别
 MANUAL_KEYS = {"习惯": "speech_habits", "看法": "opinions", "变化": "evolved_traits"}
@@ -118,6 +115,7 @@ def normalize_state(value: Any) -> dict[str, Any]:
         if isinstance(state.get("history"), list)
         else []
     )
+    # 旧版每周学的梗；现在学梗在 domain/word_book.py，这里只留着给它搬一次，也让旧快照能照常回滚
     state["memes"] = (
         [
             item for item in state.get("memes", []) if isinstance(item, dict)
@@ -129,24 +127,6 @@ def normalize_state(value: Any) -> dict[str, Any]:
     state.setdefault("last_evolve", "")
     state.setdefault("last_evolve_week", "")
     return state
-
-
-def meme_is_active(item: Any, today: str) -> bool:
-    return (
-        isinstance(item, dict)
-        and bool(str(item.get("phrase") or "").strip())
-        and str(item.get("expires_at") or "")[:10] >= today
-    )
-
-
-def meme_exposed_for_context(item: dict[str, Any], context: str) -> bool:
-    """Deterministically expose a meme in about 15% of suitable reply calls."""
-    if not context.strip():
-        return False
-    key = (
-        f"{datetime.now().strftime('%G-W%V')}|{item.get('phrase', '')}|{context}"
-    )
-    return int.from_bytes(hashlib.sha256(key.encode("utf-8")).digest()[:2], "big") % 100 < 15
 
 
 def snapshot(state: dict[str, Any]) -> dict[str, Any]:
@@ -175,36 +155,10 @@ def parse_weekly_evolution(raw_text: Any) -> dict[str, Any]:
         raise ValueError("dynamic_block_schema_mismatch")
     block = normalize_dynamic_block(block_raw)
     reflection = short(value.get("reflection"), 120)
-    raw_candidates = value.get("meme_candidates")
-    if not isinstance(raw_candidates, list) or len(raw_candidates) not in {
-        0, 3, 4, 5,
-    }:
-        raise ValueError("meme_candidates_count_mismatch")
-    candidates = []
-    for item in raw_candidates:
-        if not isinstance(item, dict) or set(item) != MEME_CANDIDATE_KEYS:
-            raise ValueError("meme_candidate_schema_mismatch")
-        phrase = short(item.get("phrase"), 30)
-        evidence = bounded_list(
-            item.get("evidence"), count=5, limit=80
-        )
-        if not phrase or not evidence:
-            raise ValueError("meme_candidate_missing_evidence")
-        candidates.append({
-            "phrase": phrase,
-            "aliases": bounded_list(
-                item.get("aliases"), count=4, limit=30
-            ),
-            "evidence": evidence,
-            "contexts": bounded_list(
-                item.get("contexts"), count=3, limit=50
-            ),
-        })
     return {
         "decision": decision,
         "dynamic_block": block,
         "reflection": reflection,
-        "meme_candidates": candidates,
     }
 
 
@@ -217,7 +171,7 @@ class Personality:
         """整理过的状态（旧格式在内存里补齐，不删字段）。"""
         return normalize_state(self._file.read({}))
 
-    def prompt(self, context="") -> str:
+    def prompt(self) -> str:
         state = self.state()
         block = state["dynamic_block"]
         parts = []
@@ -239,25 +193,6 @@ class Personality:
         if opinions:
             parts.append("手动维护的看法：" + "；".join(opinions))
 
-        today = datetime.now().strftime("%Y-%m-%d")
-        for meme in state.get("memes", [])[:2]:
-            if meme_is_active(meme, today) and meme_exposed_for_context(
-                meme, str(context or "")
-            ):
-                contexts = bounded_list(
-                    meme.get("contexts"), count=3, limit=50
-                )
-                avoid = short(meme.get("avoid"), 90)
-                hint = (
-                    f"近期低频表达参考：{short(meme.get('phrase'), 30)}。"
-                    "只在眼前语境确实合适时偶尔使用一次，不要硬塞或解释梗。"
-                )
-                if contexts:
-                    hint += "适合：" + "、".join(contexts) + "。"
-                if avoid:
-                    hint += "避免：" + avoid + "。"
-                parts.append(hint)
-                break
         if not parts:
             return ""
         return "【每周更新的近期动态区块（不改变核心人设）】\n" + "\n".join(parts)

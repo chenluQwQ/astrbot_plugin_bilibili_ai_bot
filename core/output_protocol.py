@@ -31,6 +31,8 @@ TOOL_REQUEST_KEYS = {"name", "query"}
 # 可选：特别有感觉时想跟主人说一句（找主人说）。不回复时也能填。
 TELL_OWNER_KEYS = {"mood", "text"}
 TELL_OWNER_MOODS = {"吐槽", "分享"}
+# 可选：对方话里没看懂的词，晚上去查（domain/word_book.py）。不回复时也能填。
+OPTIONAL_KEYS = {"tell_owner", "unknown_words"}
 
 
 class ReplyProtocolError(ValueError):
@@ -130,7 +132,7 @@ def parse_reply_envelope(
         raise
     except (TypeError, ValueError) as exc:
         raise ReplyProtocolError("invalid_json") from exc
-    if not isinstance(value, dict) or set(value) not in (TOP_LEVEL_KEYS, TOP_LEVEL_KEYS | {"tell_owner"}):
+    if not isinstance(value, dict) or set(value) - OPTIONAL_KEYS != TOP_LEVEL_KEYS:
         raise ReplyProtocolError("reply_schema_mismatch")
 
     decision = str(value.get("decision") or "").strip().lower()
@@ -174,6 +176,9 @@ def parse_reply_envelope(
         raise ReplyProtocolError("none_tool_must_not_have_query")
 
     tell_owner = _parse_tell_owner(value.get("tell_owner"))
+    unknown_words = value.get("unknown_words") or []
+    if not isinstance(unknown_words, list) or not all(isinstance(word, str) for word in unknown_words):
+        raise ReplyProtocolError("unknown_words_schema_mismatch")
 
     if decision != "reply":
         if reply or delta or impression or user_facts or tool_name != "none":
@@ -190,6 +195,7 @@ def parse_reply_envelope(
         "signals": signals,
         "tool_request": {"name": tool_name, "query": tool_query},
         "tell_owner": tell_owner,
+        "unknown_words": [word.strip() for word in unknown_words if word.strip()][:3],
         "permanent_memory": "",
         "_protocol_validated": True,
     }
@@ -214,7 +220,12 @@ TELL_OWNER_INSTRUCTION = (
 )
 
 
-def reply_schema_instruction(*, tools: list[str] | None = None, tell_owner: bool = False) -> str:
+UNKNOWN_WORDS_INSTRUCTION = (
+    "unknown_words 平时填[]。对方话里有你没看懂的梗、黑话或缩写，就把那个词照原样填进来，晚上会去查；不回复时也可以填。"
+)
+
+
+def reply_schema_instruction(*, tools: list[str] | None = None, tell_owner: bool = False, unknown_words: bool = False) -> str:
     tool_names = ["none", *(tools or [])]
     tool_union = "|".join(dict.fromkeys(tool_names))
     instruction = (
@@ -222,7 +233,7 @@ def reply_schema_instruction(*, tools: list[str] | None = None, tell_owner: bool
         '{"decision":"reply|ignore|observe","reply":"你要说的话",'
         '"score_delta":0,"impression":"","user_facts":[],"feedback":null,'
         f'"tool_request":{{"name":"{tool_union}","query":""}}'
-        + (',"tell_owner":null' if tell_owner else "") + "}\n"
+        + (',"tell_owner":null' if tell_owner else "") + (',"unknown_words":[]' if unknown_words else "") + "}\n"
         "reply 里的字会原样发出去，所以只放你要说的话；分数、工具这些写在别的字段。"
         "不想回就用 ignore；想记住但不回就用 observe。这两种不发东西，reply、impression、user_facts 留空，"
         "score_delta 为 0，tool_request 为 none。"
@@ -230,4 +241,4 @@ def reply_schema_instruction(*, tools: list[str] | None = None, tell_owner: bool
         '{"kind":"建议|纠正|批评","about":"对方说的是哪件事","next_time":"以后怎么做"}，'
         "这样以后回复时能记得改。"
     )
-    return instruction + (TELL_OWNER_INSTRUCTION if tell_owner else "")
+    return instruction + (TELL_OWNER_INSTRUCTION if tell_owner else "") + (UNKNOWN_WORDS_INSTRUCTION if unknown_words else "")

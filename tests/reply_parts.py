@@ -36,6 +36,8 @@ def reply_parts(package="core"):
         # 每个假插件一份空的永久记忆文件
         self_memories = part(lambda bot: cls("domain.self_memory", "SelfMemories")(
             cls("storage.json_file", "JsonFile")(Path(tempfile.mkdtemp()) / "permanent_memory.json")))
+        word_book = part(lambda bot: cls("domain.word_book", "WordBook")(
+            cls("storage.json_file", "JsonFile")(Path(tempfile.mkdtemp()) / "word_book.json"), lambda: bot.settings))
         schedule_rules = part(lambda bot: cls("lifecycle.schedule_rules", "ScheduleRules")(lambda: bot.settings))
 
     return ReplyParts

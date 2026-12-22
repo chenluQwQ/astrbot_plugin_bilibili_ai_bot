@@ -94,6 +94,14 @@ class BotApp(HostView):
         return self._host.personality_evolution
 
     @property
+    def word_book(self):
+        return self._host.word_book
+
+    @property
+    def word_lookup(self):
+        return self._host.word_lookup
+
+    @property
     def replied_comments(self):
         return self._host.replied_comments
 

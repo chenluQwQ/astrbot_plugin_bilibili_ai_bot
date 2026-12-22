@@ -81,7 +81,7 @@ class CommentContext(HostView):
     HOST_API = frozenset({
         "activity_logs", "bili_comments", "bili_lookups", "bili_videos", "config", "json_store", "memo_tool", "models", "reply_gate",
         "self_memory_tool", "settings",
-        "video_files", "video_watch", "watch_on_request", "web_search",
+        "video_files", "video_watch", "watch_on_request", "web_search", "word_book",
     })
 
     _COMMENT_CONTEXT_TOOL_TIMEOUT = 25
@@ -442,7 +442,9 @@ class CommentContext(HostView):
             names = []
         if self.settings.get("ENABLE_BILI_EMOTES"):
             prompt += "\n" + emote_prompt()
-        prompt += "\n" + reply_schema_instruction(tell_owner=bool(self.settings.get("ENABLE_TELL_OWNER")))
+        prompt += "\n" + reply_schema_instruction(
+            tell_owner=bool(self.settings.get("ENABLE_TELL_OWNER")), unknown_words=self.word_book.learning,
+        )
         prompt += situation
         if names:
             prompt += (
