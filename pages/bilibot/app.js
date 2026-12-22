@@ -49,6 +49,7 @@ const state = {
   today: {},
   todayDate: "",
   interest: {},
+  memes: {},
   security: {},
   cache: {},
   availableTools: [],
@@ -72,15 +73,15 @@ const state = {
 };
 
 const NAV_ITEMS = [
-  ["overview", "house", "总览", "健康、配额与运行监控"],
-  ["today", "calendar", "今天", "看过的视频、发过的评论、动态和番剧"],
-  ["interaction", "message", "回复与互动", "评论、私信与分享解析"],
-  ["autonomy", "clock", "主动与作息", "看视频、番剧、动态和每天的日程"],
-  ["memory", "memory-card", "记忆与关系", "记忆、画像、好感度、备忘和记忆隔离"],
-  ["security", "controller", "工具与安全", "工具调用、权限隔离、风控和限流"],
-  ["account", "user", "账号连接", "扫码登录与主人身份"],
-  ["basics", "settings", "基础设置", "人设、模型与长期配置"],
-  ["allconfig", "menu", "全部配置", "全部配置按大类折叠浏览"],
+  ["overview", "house", "总览", "运行状态和今天的用量"],
+  ["today", "calendar", "今天", "今天看了什么、发了什么"],
+  ["interaction", "message", "回复与互动", "评论、私信和视频分享"],
+  ["autonomy", "clock", "主动与作息", "自己做的事和每天的日程"],
+  ["memory", "memory-card", "记忆与关系", "记得的事、认识的人"],
+  ["security", "controller", "工具与安全", "能用的工具、安全和限流"],
+  ["account", "user", "账号连接", "登录账号、填主人"],
+  ["basics", "settings", "基础设置", "人设和模型"],
+  ["allconfig", "menu", "全部配置", "查看和搜索所有设置"],
 ];
 
 const PAGE_KEYS = {
@@ -347,6 +348,10 @@ function buildMock() {
     scheduleStats: { total: previewEvents.length, completed: previewCompleted, remaining: previewEvents.length - previewCompleted, next: previewNext, minimum_gap_minutes: 45 },
     memory: { total: 1248, comment: 640, private: 192, summary: 236, video: 120, bangumi: 24, dynamic: 30, live: 6, other: 0, self: 180, isolation_mode: "isolated", safe_share: false },
     memoryCleanup: { running: false, pending: 320, share_previews: 12 },
+    memes: { blocked: "", last_run: "2026-08-10 01:04", memes: [
+      { phrase: "示例梗", meaning: "这里写它是什么意思", contexts: ["有人开玩笑的时候"], avoid: "认真讨论时别用", seen: ["评论里见过的原话"], learned_at: "2026-08-10", expires_at: "2026-08-31", active: true },
+      { phrase: "过期的梗", meaning: "以前学过，现在不用了", contexts: [], avoid: "", seen: [], learned_at: "2026-07-06", expires_at: "2026-07-27", active: false },
+    ] },
     interest: {
       report: "兴趣预览：暂无真实运行数据；请连接插件后查看。",
       updated_at: "", source: "demo", cached: false, stale: false, read_only: true,
@@ -513,7 +518,7 @@ function regenerateMockSchedule() {
     activity_level: activity,
     autonomous_enabled: Boolean(cfg.ENABLE_AUTONOMOUS_DAILY_PLAN),
     autonomous_plan: {
-      rationale: cfg.ENABLE_AUTONOMOUS_DAILY_PLAN ? `${activityLabel(activity)}状态下，根据真实开关与管理员边界生成今日节奏。` : "当前使用管理员固定计划。",
+      rationale: cfg.ENABLE_AUTONOMOUS_DAILY_PLAN ? `${activityLabel(activity)}状态下，根据真实开关与管理员边界生成今日节奏。` : "当前使用固定计划。",
       generated_at: new Date().toLocaleString("zh-CN", { hour12: false }),
       reply_cap: cfg.ENABLE_REPLY ? num(cfg.AUTONOMOUS_REPLY_DAILY_MAX, 80) : 0,
       private_cap: cfg.ENABLE_PRIVATE_MESSAGES ? num(cfg.AUTONOMOUS_PRIVATE_DAILY_MAX, 30) : 0,
@@ -523,7 +528,7 @@ function regenerateMockSchedule() {
   mock.scheduleStats = { total: events.length, completed, remaining: events.length - completed, next, minimum_gap_minutes: num(cfg.AUTONOMOUS_MIN_ACTION_GAP_MINUTES, 45) };
   mock.stats.activity_level = activity;
   mock.stats.activity_label = activityLabel(activity);
-  mock.stats.next_action = next ? `${next.time} ${next.label}` : "今日暂无待执行事件";
+  mock.stats.next_action = next ? `${next.time} ${next.label}` : "今日没有要做的了";
   return mock.schedule;
 }
 
@@ -545,7 +550,7 @@ function unwrap(result) {
 async function apiGet(path, query = {}) {
   if (isPreview) {
     await sleep(70);
-    const map = { "stats": mock.stats, "persona/state": mock.persona, "config/schema": mock.schema, "config": mock.config, "account/info": mock.account, "schedule/today": mock.schedule, "schedule/stats": mock.scheduleStats, "memory/stats": mock.memory, "memory/cleanup": mock.memoryCleanup, "profiles": mock.profiles, "interest/status": mock.interest, "security/stats": mock.security, "tools/available": mock.availableTools, "cache/stats": mock.cache };
+    const map = { "stats": mock.stats, "persona/state": mock.persona, "config/schema": mock.schema, "config": mock.config, "account/info": mock.account, "schedule/today": mock.schedule, "schedule/stats": mock.scheduleStats, "memory/stats": mock.memory, "memory/cleanup": mock.memoryCleanup, "profiles": mock.profiles, "interest/status": mock.interest, "memes": mock.memes, "security/stats": mock.security, "tools/available": mock.availableTools, "cache/stats": mock.cache };
     if (path === "today") return structuredClone({ ...mock.today, date: query.date || mock.today.date });
     if (path === "account/qr/generate") return { image: "", key: "preview", expires_in: 180 };
     if (path === "account/qr/poll") return { status: "waiting", message: "预览模式不连接真实账号" };
@@ -760,7 +765,7 @@ function updateSaveDock() {
   }
   const pending = state.isSaving;
   saveDock.innerHTML = `<div class="save-dock-inner ${pending ? "is-saving" : ""}" aria-live="polite" aria-busy="${pending}">
-    <div class="save-dock-copy"><strong>${pending ? "正在保存并刷新计划" : `${pendingChanges} 项修改待保存`}</strong><span>${pending ? "正在写入配置与日程，请稍候" : "配置与事件环修改会一起写入"}</span></div>
+    <div class="save-dock-copy"><strong>${pending ? "正在保存并刷新计划" : `${pendingChanges} 项修改待保存`}</strong><span>${pending ? "正在保存" : "设置和日程会一起保存"}</span></div>
     <button class="button soft" data-action="discard" type="button" ${pending ? "disabled" : ""}>放弃</button>
     <button class="button primary" data-action="save" type="button" ${pending ? "disabled" : ""}>${pending ? `<i class="dock-spinner"></i>处理中` : `${icon("save")}保存修改`}</button>
   </div>`;
@@ -823,7 +828,11 @@ async function refreshPageData(page) {
     state.scheduleStats = scheduleStats || {};
     if (state.selectedScheduleIndex >= (state.schedule.events || []).length) state.selectedScheduleIndex = -1;
   } else if (page === "memory") {
-    const [memory, profiles, cleanup] = await Promise.all([apiGet("memory/stats"), apiGet("profiles"), apiGet("memory/cleanup").catch(() => ({}))]);
+    const [memory, profiles, cleanup, memes] = await Promise.all([
+      apiGet("memory/stats"), apiGet("profiles"), apiGet("memory/cleanup").catch(() => ({})),
+      apiGet("memes").catch((error) => ({ error: error.message || "读取失败" })),
+    ]);
+    state.memes = memes || {};
     state.memory = memory || {};
     state.memoryCleanup = cleanup || {};
     state.profiles = Array.isArray(profiles) ? profiles : [];
@@ -1056,7 +1065,7 @@ const UI_COPY = {
   ABUSE_ALERT_SCORE_THRESHOLD: { label: "多恶意才通知", hint: "单条评论扣好感到这个数或更低时通知。-3 是不友善就通知，-5 是只有辱骂才通知" },
   AUTO_BLOCK_NEGATIVE_TIMES: { hint: "同一个人发了这么多次恶意评论（单条扣 3 分以上）就拉黑。填 0 不按次数拉黑" },
   AUTO_BLOCK_SCORE: { hint: "好感度掉到这个数或更低就拉黑。填很低（比如 -999）等于不按分数拉黑" },
-  MEMORY_ISOLATION_MODE: { hint: "严格隔离：B站和 QQ 的记忆互不相通。安全共享：只把去掉隐私的趣事和公开经历讲给已绑定的主人" },
+  MEMORY_ISOLATION_MODE: { hint: "严格隔离：B站和 QQ 的记忆互不相通。安全共享：只把去掉隐私的趣事和公开经历讲给主人" },
   PRIVATE_MESSAGE_REPLY_SCOPE: { hint: "「全部安全用户」是所有通过安全检查的新私信" },
   FAVORITE_PROFILE_MIN_LEVEL: { hint: "除了主人，还看谁的收藏夹。好友是好感 51 分以上，熟人是 31 分以上（人多，轮一圈更慢）" },
   RECOMMEND_OWNER_DELIVERY: { hint: "建议 B站私信或 QQ 私信。评论区 @主人 别人都看得到，不太建议。QQ 发到「主人 QQ 私聊」那个窗口" },
@@ -1064,7 +1073,7 @@ const UI_COPY = {
   WEEKLY_SUMMARY_MODE: { hint: "也可以用 /bili周总结 手动发" },
   VIDEO_VISUAL_ANALYSIS_POLICY: { hint: "每次都看：视频模型看画面、听声音；有字幕就只读字幕：省钱，但不知道画面" },
   VIDEO_VISION_AUDIO: { hint: "上传给视频模型的片段带声音，模型能听到讲话和音乐；截图分析听不到" },
-  VIDEO_VISION_FORMAT: { hint: "按你的模型或网关支持的选。不确定就选「自动探测」：挨个试，第一个成功的记下来。选错也不会坏，会自动改用截帧" },
+  VIDEO_VISION_FORMAT: { hint: "不确定就选「自动探测」，会挨个试。选错也没事，会改用截帧" },
   IMAGE_GEN_BACKEND: { hint: "能在聊天回复里直接给图的模型选 chat/completions；只能生图、不能聊天的模型选 images/generations。NovelAI 只在手动 /bili动态 时能生图" },
 };
 
@@ -1723,7 +1732,7 @@ function shouldAutoOpenGuide() {
 
 function renderOverview() {
   const s = state.stats || {};
-  const warning = (s.warnings || [])[0] || { level: "success", title: "未发现重大问题", detail: "当前没有需要立即处理的异常。" };
+  const warning = (s.warnings || [])[0] || { level: "success", title: "未发现重大问题", detail: "没有要处理的问题。" };
   const isHealthy = warning.level === "success";
   const accountReady = Boolean(s.account_connected || state.account?.logged_in);
   const running = s.running !== false;
@@ -1840,16 +1849,16 @@ function renderInterestSnapshot() {
   const sourceLabel = snapshot.stale ? "安全回退" : snapshot.cached ? "30 秒缓存" : "刚刚同步";
   const sourceTone = snapshot.stale ? "orange" : snapshot.cached ? "violet" : "green";
   if (!parsed.stats.length && !parsed.sections.length) {
-    return `<div class="interest-snapshot is-empty"><div>${icon("shield")}</div><strong>兴趣状态暂时无法读取</strong><p>${esc(snapshot.error || "回复与主动看片仍会按现有配置继续运行。")}</p></div>`;
+    return `<div class="interest-snapshot is-empty"><div>${icon("shield")}</div><strong>兴趣状态暂时无法读取</strong><p>${esc(snapshot.error || "不影响回复和看视频。")}</p></div>`;
   }
   return `<div class="interest-snapshot">
     <div class="interest-snapshot-head">
-      <div><strong>只展示观察结果，不会在这里直接改写偏好</strong><span>当前学习到的视频兴趣</span></div>
+      <div><strong>最近的视频兴趣</strong><span>从看过的视频里学来的</span></div>
       ${statusPill(sourceLabel, sourceTone)}
     </div>
     <div class="interest-stat-row">${parsed.stats.map((item) => `<span>${esc(item)}</span>`).join("")}</div>
     <div class="interest-insight-grid">${parsed.sections.map((section) => `<article><strong>${esc(section.title)}</strong><div>${section.items.length ? section.items.map((item) => `<p>${esc(item)}</p>`).join("") : `<p>暂无数据</p>`}</div></article>`).join("")}</div>
-    <div class="interest-snapshot-foot"><span>${icon("shield")}只读接口 · 内容已限长并转义 · 不含账号凭据</span><small>${esc(parsed.note || "重复出现的兴趣证据才会逐渐提高选片优先级。")}${snapshot.updated_at ? ` · 更新于 ${esc(snapshot.updated_at)}` : ""}</small></div>
+    <div class="interest-snapshot-foot"><span>${icon("shield")}这里只能看，不能改</span><small>${esc(parsed.note || "反复喜欢的内容才会多看。")}${snapshot.updated_at ? ` · 更新于 ${esc(snapshot.updated_at)}` : ""}</small></div>
   </div>`;
 }
 
@@ -1857,11 +1866,11 @@ function renderInterestConfigSection() {
   const keys = ["FILTER_LOW_VALUE_MESSAGES", "FILTER_DUPLICATE_MESSAGES", "FILTER_AD_MESSAGES", "INTEREST_APPLY_TO_PRIVATE", "INTEREST_SELECTION_PROMPT"].filter(hasKey);
   if (!keys.length) return "";
   return `<section class="card section-card interest-config-card">
-    ${sectionHead("回复筛选", "决定哪些评论和私信值得回；没通过筛选的不回复", "star")}
+    ${sectionHead("回复筛选", "哪些评论和私信不回", "star")}
     <div class="interest-config-layout">
       <div class="interest-config-controls">
         <div class="interest-selector-row">
-          <div><strong>按兴趣挑选要回复的消息</strong><p>先去掉广告、复读和没有内容的消息，再由模型判断剩下的哪些值得回。关掉后只做前面的过滤。</p></div>
+          <div><strong>按兴趣挑选要回复的消息</strong><p>先去掉广告、复读和没内容的，再由模型挑值得回的。关掉后只做第一步。</p></div>
           ${hasKey("ENABLE_INTEREST_BASED_REPLY") ? renderControl("ENABLE_INTEREST_BASED_REPLY", state.schema.ENABLE_INTEREST_BASED_REPLY) : ""}
         </div>
         ${renderFields(keys)}
@@ -1872,16 +1881,16 @@ function renderInterestConfigSection() {
 }
 
 function renderInteraction() {
-  return `${pageHead("INTERACTION", "回复与互动", "B站评论和私信怎么回、回谁、多久回一次，以及 QQ 里的视频分享解析。", statusPill(`${fmt(state.stats.filtered_today)} 条已过滤`, "green"))}
-    ${renderConfigSection("评论回复", "自动回复B站评论的开关、频率和补充提示词", ["ENABLE_REPLY", "REPLY_PROBABILITY_PERCENT", "REPLY_COOLDOWN", "POLL_INTERVAL", "REPLY_ALWAYS_UIDS", "REPLY_OWN_CONTENT_ALWAYS", "ENABLE_SIMILAR_SKIP", "REPLY_SIMILARITY_PERCENT", "ENABLE_BILI_EMOTES", "CUSTOM_REPLY_INSTRUCTION"], "controller")}
+  return `${pageHead("INTERACTION", "回复与互动", "评论和私信怎么回，QQ 里的视频分享怎么解析。", statusPill(`${fmt(state.stats.filtered_today)} 条已过滤`, "green"))}
+    ${renderConfigSection("评论回复", "回不回、多久回一次、怎么回", ["ENABLE_REPLY", "REPLY_PROBABILITY_PERCENT", "REPLY_COOLDOWN", "POLL_INTERVAL", "REPLY_ALWAYS_UIDS", "REPLY_OWN_CONTENT_ALWAYS", "ENABLE_SIMILAR_SKIP", "REPLY_SIMILARITY_PERCENT", "ENABLE_BILI_EMOTES", "CUSTOM_REPLY_INSTRUCTION"], "controller")}
     ${renderInterestConfigSection()}
-    ${renderConfigSection("回复前查资料", "回复评论前可以搜索、看视频简介字幕热评、去看别人推荐的视频。能用哪些查询工具在「工具与安全」页设置。/bili测试查询 BV号 可以试一次（不发评论），/bili日志 查询 看记录", ["COMMENT_CONTEXT_ENABLED", "COMMENT_CONTEXT_MAX_CALLS", "COMMENT_WATCH_VIDEO_DAILY_LIMIT"], "search")}
+    ${renderConfigSection("回复前查资料", "回评论前先搜索、看视频资料。能用的工具在「工具与安全」页选。/bili测试查询 BV号 试一次（不发评论），/bili日志 查询 看记录", ["COMMENT_CONTEXT_ENABLED", "COMMENT_CONTEXT_MAX_CALLS", "COMMENT_WATCH_VIDEO_DAILY_LIMIT"], "search")}
     <div class="two-column">
-      ${renderConfigSection("私信回复", "回复谁、怎么回，以及私信专用的补充提示词", ["ENABLE_PRIVATE_MESSAGES", "PRIVATE_MESSAGE_REPLY_SCOPE", "PRIVATE_MESSAGE_REPLY_WHITELIST_UIDS", "PRIVATE_MESSAGE_AUTO_REPLY", "ENABLE_PRIVATE_PSEUDO_STREAM", "CUSTOM_PRIVATE_MESSAGE_INSTRUCTION"], "user")}
-      ${renderConfigSection("私信检查频率", "多久查一次新私信、每次处理多少条", ["PRIVATE_MESSAGE_POLL_INTERVAL", "PRIVATE_MESSAGE_IDLE_POLL_INTERVAL", "PRIVATE_MESSAGE_ACTIVE_WINDOW", "PRIVATE_MESSAGE_MAX_PER_POLL", "PRIVATE_MESSAGE_MAX_MESSAGE_AGE"], "clock")}
+      ${renderConfigSection("私信回复", "回复谁、怎么回", ["ENABLE_PRIVATE_MESSAGES", "PRIVATE_MESSAGE_REPLY_SCOPE", "PRIVATE_MESSAGE_REPLY_WHITELIST_UIDS", "PRIVATE_MESSAGE_AUTO_REPLY", "ENABLE_PRIVATE_PSEUDO_STREAM", "CUSTOM_PRIVATE_MESSAGE_INSTRUCTION"], "user")}
+      ${renderConfigSection("私信检查频率", "多久查一次、一次处理几条", ["PRIVATE_MESSAGE_POLL_INTERVAL", "PRIVATE_MESSAGE_IDLE_POLL_INTERVAL", "PRIVATE_MESSAGE_ACTIVE_WINDOW", "PRIVATE_MESSAGE_MAX_PER_POLL", "PRIVATE_MESSAGE_MAX_MESSAGE_AGE"], "clock")}
     </div>
-    ${renderConfigSection("私信里看视频和查询", "收到视频分享时去看、按要求搜视频和UP主、看完后私信分享给主人", ["PRIVATE_MESSAGE_AUTO_WATCH_VIDEO", "PRIVATE_MESSAGE_BILI_SEARCH_ENABLED", "PRIVATE_MESSAGE_BILI_SEARCH_LIMIT", "BILI_PRIVATE_SHARE_TOOL_ENABLED", "BILI_PRIVATE_SHARE_COOLDOWN"], "search")}
-    ${renderConfigSection("QQ 视频分享解析", "QQ 聊天里出现B站链接时解析视频：怎么触发、要不要发视频片段、片段大小限制", ["ENABLE_BILI_SHARE_PARSE", "BILI_SHARE_PARSE_AUTO_TRIGGER_ENABLED", "BILI_SHARE_PARSE_MANUAL_TRIGGER_ENABLED", "BILI_SHARE_PARSE_LLM_TRIGGER_ENABLED", "BILI_SHARE_PENDING_MAX_AGE", "BILI_SHARE_PARSE_SEND_VIDEO", "BILI_SHARE_PARSE_SEGMENT_SECONDS", "BILI_SHARE_PARSE_MAX_SEGMENTS", "BILI_SHARE_PARSE_MAX_VIDEO_MB", "BILI_SHARE_PARSE_VIDEO_MAX_HEIGHT", "BILI_SHARE_PARSE_COOLDOWN", "BILI_SHARE_PARSE_AUTO_WATCH"], "search")}`;
+    ${renderConfigSection("私信里看视频和查询", "在私信里看视频、搜视频，看完发给主人", ["PRIVATE_MESSAGE_AUTO_WATCH_VIDEO", "PRIVATE_MESSAGE_BILI_SEARCH_ENABLED", "PRIVATE_MESSAGE_BILI_SEARCH_LIMIT", "BILI_PRIVATE_SHARE_TOOL_ENABLED", "BILI_PRIVATE_SHARE_COOLDOWN"], "search")}
+    ${renderConfigSection("QQ 视频分享解析", "QQ 里出现B站链接时怎么解析、发不发视频片段", ["ENABLE_BILI_SHARE_PARSE", "BILI_SHARE_PARSE_AUTO_TRIGGER_ENABLED", "BILI_SHARE_PARSE_MANUAL_TRIGGER_ENABLED", "BILI_SHARE_PARSE_LLM_TRIGGER_ENABLED", "BILI_SHARE_PENDING_MAX_AGE", "BILI_SHARE_PARSE_SEND_VIDEO", "BILI_SHARE_PARSE_SEGMENT_SECONDS", "BILI_SHARE_PARSE_MAX_SEGMENTS", "BILI_SHARE_PARSE_MAX_VIDEO_MB", "BILI_SHARE_PARSE_VIDEO_MAX_HEIGHT", "BILI_SHARE_PARSE_COOLDOWN", "BILI_SHARE_PARSE_AUTO_WATCH"], "search")}`;
 }
 
 const EVENT_STYLES = {
@@ -1894,14 +1903,14 @@ const EVENT_STYLES = {
 };
 
 const AUTONOMY_CAPABILITIES = [
-  { id: "proactive", title: "主动看视频", icon: "play", toggle: "ENABLE_PROACTIVE", description: "在日程安排的时间段里找视频看，按评分决定点赞、投币、收藏、评论和关注。在 QQ 里叫 Bot 去看、让别人也能叫，在「工具与安全」页最上面。", keys: ["PROACTIVE_TIMES_COUNT", "PROACTIVE_VIDEO_COUNT", "PROACTIVE_VIDEO_MAX_MINUTES", "PROACTIVE_DAILY_LIMIT", "PROACTIVE_COMMENT_DAILY_LIMIT", "COMMENT_SYNC_DYNAMIC", "CUSTOM_PROACTIVE_INSTRUCTION", "VIDEO_VISUAL_ANALYSIS_POLICY", "VIDEO_VISION_AUDIO"] },
-  { id: "prefilter", title: "视频来源与标题筛选", icon: "search", toggle: "ENABLE_PROACTIVE_LLM_PREFILTER", description: "开关控制看之前是否先按标题筛一遍；视频从哪里来（关注、视频池、搜索、口味）也在这里设置。", dependency: "需要先开主动看视频", keys: ["PROACTIVE_FOLLOW_UIDS", "PROACTIVE_FOLLOW_ONLY", "PROACTIVE_VIDEO_POOLS", "PROACTIVE_SEARCH_QUERY_PROMPT", "PROACTIVE_TASTE_WINDOW_DAYS", "PROACTIVE_PREFERENCE_HALF_LIFE_DAYS", "PROACTIVE_PREFERENCE_DAY_CHANCE", "PROACTIVE_EXPLORATION_RATIO", "PROACTIVE_LLM_PREFILTER_MAX_REJECTS"] },
-  { id: "bangumi", title: "追番", icon: "video", toggle: "ENABLE_BANGUMI", description: "按日程看番剧、写评价、按评分评论和追番。要同时打开「主动追番」才会排进日程。", keys: ["BANGUMI_PROACTIVE", "BANGUMI_POOLS", "BANGUMI_EPISODE_COUNT", "BANGUMI_CONTINUE_SCORE", "BANGUMI_DAILY_LIMIT", "BANGUMI_COMMENT", "BANGUMI_AUTO_FOLLOW"] },
-  { id: "dynamic", title: "发动态", icon: "message", toggle: "ENABLE_DYNAMIC", description: "按日程发 B站动态，内容来自看过的视频、番剧、站外订阅和搜索攒下的想法。", keys: ["DYNAMIC_TIMES_COUNT", "DYNAMIC_POST_CHANCE", "DYNAMIC_DAILY_COUNT", "DYNAMIC_MIN_INTERVAL_DAYS", "DYNAMIC_FROM_VIDEO", "DYNAMIC_FEED_URLS", "DYNAMIC_SEARCH_KEYWORDS", "DYNAMIC_WEB_SEARCH_MAX", "DYNAMIC_TOPICS", "DYNAMIC_PROMPT", "CUSTOM_DYNAMIC_INSTRUCTION"] },
-  { id: "dynamic-watch", title: "看关注动态", icon: "search", toggle: "ENABLE_DYNAMIC_WATCH", description: "按日程查看关注的人新发的图文动态和视频投稿。", keys: ["DYNAMIC_WATCH_TIMES_COUNT", "DYNAMIC_WATCH_DAILY_LIMIT", "DYNAMIC_WATCH_SPECIAL_ONLY", "DYNAMIC_WATCH_INCLUDE_VIDEO_POSTS", "DYNAMIC_WATCH_INTEREST_PROMPT"] },
-  { id: "special-follow", title: "特别关注", icon: "star", toggle: "SPECIAL_FOLLOW_ENABLED", description: "单独检查特别关注的人有没有发新内容。Bot 自己排日程时按每天次数，固定计划时按设定的时刻。", keys: ["SPECIAL_FOLLOW_TIMES_COUNT"] },
-  { id: "owner-share", title: "给主人分享", icon: "heart", toggle: "ENABLE_OWNER_RECOMMEND", description: "看到喜欢的视频时发给主人；也可以让主人在 QQ 里看到 Bot 正在做什么（做完就清掉，不进长期记忆）。", dependency: "需要先开主动看视频", keys: ["RECOMMEND_OWNER_DELIVERY", "OWNER_QQ_UMO", "RECOMMEND_OWNER_MIN_SCORE", "RECOMMEND_OWNER_DAILY_LIMIT", "RECOMMEND_OWNER_MIN_GAP_MINUTES", "ASK_OWNER_FEEDBACK_CHANCE", "CUSTOM_RECOMMEND_INSTRUCTION", "ENABLE_CROSS_PLATFORM_ACTIVITY_STATUS"] },
-  { id: "plan-generation", title: "每日计划", icon: "calendar", toggle: "ENABLE_AUTONOMOUS_DAILY_PLAN", description: "打开时由模型每天排日程；关掉时按管理员填的固定计划执行。", keys: ["AUTONOMOUS_PLAN_GENERATION_MODE", "AUTONOMOUS_PLAN_AFTER_SLEEP_MINUTES", "AUTONOMOUS_PLAN_GENERATION_TIME", "AUTONOMOUS_PLAN_RETRY_MINUTES", "AUTONOMOUS_PLAN_MAX_RETRIES", "SCHEDULE_PLAN_PROVIDER_ID", "AUTONOMOUS_PROACTIVE_WINDOW_MINUTES", "AUTONOMOUS_PLAN_PROMPT"] },
+  { id: "proactive", title: "主动看视频", icon: "play", toggle: "ENABLE_PROACTIVE", description: "按日程找视频看，看完按分数点赞、投币、收藏、评论、关注。在 QQ 里叫 Bot 看视频，去「工具与安全」页设置。", keys: ["PROACTIVE_TIMES_COUNT", "PROACTIVE_VIDEO_COUNT", "PROACTIVE_VIDEO_MAX_MINUTES", "PROACTIVE_DAILY_LIMIT", "PROACTIVE_COMMENT_DAILY_LIMIT", "COMMENT_SYNC_DYNAMIC", "CUSTOM_PROACTIVE_INSTRUCTION", "VIDEO_VISUAL_ANALYSIS_POLICY", "VIDEO_VISION_AUDIO"] },
+  { id: "prefilter", title: "视频来源与标题筛选", icon: "search", toggle: "ENABLE_PROACTIVE_LLM_PREFILTER", description: "开关：看之前先按标题筛一遍。视频从哪来也在这里设置。", dependency: "需要先开主动看视频", keys: ["PROACTIVE_FOLLOW_UIDS", "PROACTIVE_FOLLOW_ONLY", "PROACTIVE_VIDEO_POOLS", "PROACTIVE_SEARCH_QUERY_PROMPT", "PROACTIVE_TASTE_WINDOW_DAYS", "PROACTIVE_PREFERENCE_HALF_LIFE_DAYS", "PROACTIVE_PREFERENCE_DAY_CHANCE", "PROACTIVE_EXPLORATION_RATIO", "PROACTIVE_LLM_PREFILTER_MAX_REJECTS"] },
+  { id: "bangumi", title: "追番", icon: "video", toggle: "ENABLE_BANGUMI", description: "按日程看番、写评价。要同时打开「主动追番」。", keys: ["BANGUMI_PROACTIVE", "BANGUMI_POOLS", "BANGUMI_EPISODE_COUNT", "BANGUMI_CONTINUE_SCORE", "BANGUMI_DAILY_LIMIT", "BANGUMI_COMMENT", "BANGUMI_AUTO_FOLLOW"] },
+  { id: "dynamic", title: "发动态", icon: "message", toggle: "ENABLE_DYNAMIC", description: "按日程发动态：日常、看过的视频和番剧、网上看到的东西。", keys: ["DYNAMIC_TIMES_COUNT", "DYNAMIC_POST_CHANCE", "DYNAMIC_DAILY_COUNT", "DYNAMIC_MIN_INTERVAL_DAYS", "DYNAMIC_FROM_VIDEO", "DYNAMIC_FEED_URLS", "DYNAMIC_SEARCH_KEYWORDS", "DYNAMIC_WEB_SEARCH_MAX", "DYNAMIC_TOPICS", "DYNAMIC_PROMPT", "CUSTOM_DYNAMIC_INSTRUCTION"] },
+  { id: "dynamic-watch", title: "看关注动态", icon: "search", toggle: "ENABLE_DYNAMIC_WATCH", description: "按日程看关注的人新发的动态和视频。", keys: ["DYNAMIC_WATCH_TIMES_COUNT", "DYNAMIC_WATCH_DAILY_LIMIT", "DYNAMIC_WATCH_SPECIAL_ONLY", "DYNAMIC_WATCH_INCLUDE_VIDEO_POSTS", "DYNAMIC_WATCH_INTEREST_PROMPT"] },
+  { id: "special-follow", title: "特别关注", icon: "star", toggle: "SPECIAL_FOLLOW_ENABLED", description: "单独看特别关注的人有没有更新。", keys: ["SPECIAL_FOLLOW_TIMES_COUNT"] },
+  { id: "owner-share", title: "给主人分享", icon: "heart", toggle: "ENABLE_OWNER_RECOMMEND", description: "看到喜欢的视频发给主人，也可以让主人在 QQ 里看到 Bot 正在做什么。", dependency: "需要先开主动看视频", keys: ["RECOMMEND_OWNER_DELIVERY", "OWNER_QQ_UMO", "RECOMMEND_OWNER_MIN_SCORE", "RECOMMEND_OWNER_DAILY_LIMIT", "RECOMMEND_OWNER_MIN_GAP_MINUTES", "ASK_OWNER_FEEDBACK_CHANCE", "CUSTOM_RECOMMEND_INSTRUCTION", "ENABLE_CROSS_PLATFORM_ACTIVITY_STATUS"] },
+  { id: "plan-generation", title: "每日计划", icon: "calendar", toggle: "ENABLE_AUTONOMOUS_DAILY_PLAN", description: "打开：模型每天排日程。关掉：按你填的固定时间。", keys: ["AUTONOMOUS_PLAN_GENERATION_MODE", "AUTONOMOUS_PLAN_AFTER_SLEEP_MINUTES", "AUTONOMOUS_PLAN_GENERATION_TIME", "AUTONOMOUS_PLAN_RETRY_MINUTES", "AUTONOMOUS_PLAN_MAX_RETRIES", "SCHEDULE_PLAN_PROVIDER_ID", "AUTONOMOUS_PROACTIVE_WINDOW_MINUTES", "AUTONOMOUS_PLAN_PROMPT"] },
 ];
 
 function activityLabel(value) {
@@ -1987,8 +1996,8 @@ function eventPhase(event, nowMinute = currentMinuteOfDay()) {
 function eventPhaseMeta(event) {
   const phase = eventPhase(event);
   if (phase === "done") return { phase, label: "已完成", detail: "已按计划执行" };
-  if (phase === "overdue") return { phase, label: "已错过", detail: "触发窗口已过，今天不会补执行" };
-  if (phase === "invalid") return { phase, label: "时间无效", detail: "请修正该事件的执行时刻后保存" };
+  if (phase === "overdue") return { phase, label: "已错过", detail: "时间过了，今天不补" };
+  if (phase === "invalid") return { phase, label: "时间无效", detail: "时间不对，改好再保存" };
   return { phase, label: "待执行", detail: "等待计划时刻" };
 }
 
@@ -2032,10 +2041,10 @@ function renderScheduleRing(events) {
   const sleepArc = sleepStart === sleepEnd ? "" : `<path class="sleep-arc" d="${arcPath(sleepStart, sleepEnd, 111)}" stroke="url(#grad-sleep)" />`;
   const selectedMeta = selected ? eventPhaseMeta(selected) : null;
   const center = selected
-    ? `<span>已选择事件</span><strong>${esc(eventWindow(selected) ? `${selected.start_time}–${selected.end_time}` : selected.time)}</strong><b>${esc(selected.label || (EVENT_STYLES[selected.kind] || EVENT_STYLES.proactive).label)}</b><small>${selectedMeta.label} · ${selectedMeta.detail}</small>`
-    : `<span>当前时间</span><strong>${currentClockText()}</strong><b>${next ? `下一步 · ${esc(next.label || (EVENT_STYLES[next.kind] || EVENT_STYLES.proactive).label)}` : "今日暂无后续事件"}</b><small>${next?.time ? `预计 ${esc(next.time)} 执行` : "过时未执行项目会在列表中标记为已错过"}</small>`;
+    ? `<span>选中的安排</span><strong>${esc(eventWindow(selected) ? `${selected.start_time}–${selected.end_time}` : selected.time)}</strong><b>${esc(selected.label || (EVENT_STYLES[selected.kind] || EVENT_STYLES.proactive).label)}</b><small>${selectedMeta.label} · ${selectedMeta.detail}</small>`
+    : `<span>当前时间</span><strong>${currentClockText()}</strong><b>${next ? `下一步 · ${esc(next.label || (EVENT_STYLES[next.kind] || EVENT_STYLES.proactive).label)}` : "今天没有别的安排了"}</b><small>${next?.time ? `预计 ${esc(next.time)} 执行` : "过了时间没做的会标成已错过"}</small>`;
   return `<div class="ring-shell">
-    <svg class="schedule-ring" viewBox="0 0 360 360" aria-label="24小时事件环">
+    <svg class="schedule-ring" viewBox="0 0 360 360" aria-label="24小时日程">
       <defs>${Object.entries(EVENT_STYLES).map(([key, item]) => `<linearGradient id="grad-${key}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${item.gradient[0]}"/><stop offset="1" stop-color="${item.gradient[1]}"/></linearGradient>`).join("")}</defs>
       <circle class="ring-track" cx="180" cy="180" r="132" />${ticks}${labels}${sleepArc}
       ${ordered.map(({ event, index }, orderIndex) => ringEventArc(event, index, orderIndex)).join("")}
@@ -2054,13 +2063,13 @@ function renderActivityControl() {
   if (!hasKey("AUTONOMOUS_ACTIVITY_LEVEL")) return "";
   const value = clamp(num(currentValue("AUTONOMOUS_ACTIVITY_LEVEL"), 55), 0, 100);
   return `<section class="activity-panel activity-enter ${value >= 100 ? "is-max" : ""}">
-    <div class="activity-copy"><span>TODAY'S ACTIVITY</span><h2><b id="activity-value">${value}</b><small>%</small></h2><p id="activity-label">${activityLabel(value)}状态 · 事件更频繁，活动时间也更长</p></div>
+    <div class="activity-copy"><span>TODAY'S ACTIVITY</span><h2><b id="activity-value">${value}</b><small>%</small></h2><p id="activity-label">${activityLabel(value)}状态 · 做得更多，活动时间也更长</p></div>
     <div class="activity-slider-wrap"><div class="activity-track" style="--activity:${value}%"><span class="activity-fill"></span><input id="activity-slider" class="activity-slider" data-config-key="AUTONOMOUS_ACTIVITY_LEVEL" type="range" min="0" max="100" step="1" value="${value}" aria-label="今日基础活跃度" /></div><div class="activity-scale"><span>低迷</span><span>平稳</span><span>活跃</span><span>高能</span></div></div>
   </section>`;
 }
 
 function renderEventList(events) {
-  if (!events.length) return `<div class="empty-event">${icon("calendar")}<strong>今天没有主动事件</strong><span>关闭总开关、低活跃度或范围上限为 0 时，这是正常状态。</span></div>`;
+  if (!events.length) return `<div class="empty-event">${icon("calendar")}<strong>今天没有安排</strong><span>总开关关着、活跃度低或上限是 0 时，没有日程是正常的。</span></div>`;
   return `<div class="event-list">${events.map((event, index) => {
     const style = EVENT_STYLES[event.kind] || EVENT_STYLES.proactive;
     const meta = eventPhaseMeta(event);
@@ -2073,11 +2082,11 @@ function renderSelectedEvent(events) {
   if (!event) {
     const next = nextScheduleEvent(events);
     const style = EVENT_STYLES[next?.kind] || EVENT_STYLES.proactive;
-    return `<div id="selected-event" class="selected-event is-next" style="--a:${style.gradient[0]};--b:${style.gradient[1]}"><span class="selected-event-icon">${icon(next ? style.icon : "clock")}</span><div><span>${next ? "下一执行" : "今日进度"}</span><h3>${next?.time ? `${esc(next.time)} · ${esc(next.label || style.label)}` : "今日暂无后续事件"}</h3><p>${esc(next?.description || "过去未完成的事件会标记为已错过，不会在稍后补执行。")}</p></div></div>`;
+    return `<div id="selected-event" class="selected-event is-next" style="--a:${style.gradient[0]};--b:${style.gradient[1]}"><span class="selected-event-icon">${icon(next ? style.icon : "clock")}</span><div><span>${next ? "下一件" : "今日进度"}</span><h3>${next?.time ? `${esc(next.time)} · ${esc(next.label || style.label)}` : "今天没有别的安排了"}</h3><p>${esc(next?.description || "过了时间没做的标成已错过，不会补做。")}</p></div></div>`;
   }
   const style = EVENT_STYLES[event.kind] || EVENT_STYLES.proactive;
   const meta = eventPhaseMeta(event);
-  return `<div id="selected-event" class="selected-event phase-${meta.phase}" style="--a:${style.gradient[0]};--b:${style.gradient[1]}"><span class="selected-event-icon">${icon(style.icon)}</span><div><span>${meta.phase === "done" ? "已完成事件" : meta.phase === "overdue" ? "已错过事件" : "计划事件"}</span><h3>${esc(eventWindow(event) ? `${event.start_time}–${event.end_time}` : event.time)} · ${esc(event.label || style.label)}</h3><p>${esc(event.description || "Bot 会按今天的计划执行。")} · ${esc(meta.detail)}</p></div></div>`;
+  return `<div id="selected-event" class="selected-event phase-${meta.phase}" style="--a:${style.gradient[0]};--b:${style.gradient[1]}"><span class="selected-event-icon">${icon(style.icon)}</span><div><span>${meta.phase === "done" ? "做完的" : meta.phase === "overdue" ? "错过的" : "计划要做的"}</span><h3>${esc(eventWindow(event) ? `${event.start_time}–${event.end_time}` : event.time)} · ${esc(event.label || style.label)}</h3><p>${esc(event.description || "Bot 会按今天的计划执行。")} · ${esc(meta.detail)}</p></div></div>`;
 }
 
 const PROACTIVE_BEHAVIORS = [
@@ -2099,10 +2108,10 @@ function renderBehaviorMatrix() {
 
 function renderPlanStatus(plan, autonomous) {
   const failed = autonomous && plan.generation_status === "error";
-  const status = failed ? "今日模型计划未生成，不新增自动事件" : autonomous ? "模型计划已通过安全上限校验" : "管理员固定计划";
+  const status = failed ? "今天的计划没生成，不会自动做事" : autonomous ? "今天的计划已生成" : "固定计划";
   const detail = failed
-    ? `${plan.model_error || "计划模型暂时没有返回有效内容。"} 可稍后重新生成；评论、私信等功能仍按各自开关运行。`
-    : plan.rationale || (autonomous ? "保存修改后调用当前模型生成当天计划。" : "保存修改后按准确时刻刷新当天计划。");
+    ? `${plan.model_error || "模型没有给出能用的计划。"} 可稍后重新生成；评论、私信等功能仍按各自开关运行。`
+    : plan.rationale || (autonomous ? "保存后让模型生成今天的计划。" : "保存后按填的时间更新今天的计划。");
   return `<div class="plan-status ${failed ? "has-error" : autonomous ? "is-model" : "is-fixed"}"><span>${icon(failed ? "lightning" : autonomous ? "star" : "clock")}</span><div><strong>${esc(status)}</strong><p>${esc(detail)}</p></div>${plan.generated_at ? `<small>${esc(plan.generated_at)}</small>` : ""}</div>`;
 }
 
@@ -2117,7 +2126,7 @@ function renderAdminRanges() {
     ["每日私信回复上限", "AUTONOMOUS_PRIVATE_DAILY_MAX", "次"],
   ];
   const summary = rows.map(([label, maxKey, unit]) => `${label.replace("每日", "")} ${fmt(currentValue(maxKey))}${unit}`).join(" · ");
-  return `<details class="admin-range-details"><summary><span><strong>管理员安全上限</strong><small>${esc(summary)}</small></span><i>${icon("arrow-right")}</i></summary><div class="admin-range-list">${rows.map((row) => renderAdminCapRow(...row)).join("")}<p class="admin-range-hint">所有数字都只是安全上限，不是必须完成的目标。主动浏览轮次、每轮视频数、每日视频总数和主动评论上限分别控制。</p></div></details>`;
+  return `<details class="admin-range-details"><summary><span><strong>每日上限</strong><small>${esc(summary)}</small></span><i>${icon("arrow-right")}</i></summary><div class="admin-range-list">${rows.map((row) => renderAdminCapRow(...row)).join("")}<p class="admin-range-hint">这些是最多做几次，不是必须做满。</p></div></details>`;
 }
 
 function renderAutonomousTemplate(plan, autonomous, events) {
@@ -2125,12 +2134,12 @@ function renderAutonomousTemplate(plan, autonomous, events) {
   return `<section class="plan-template autonomous-template ${autonomous ? "is-active" : ""}" data-plan-template="autonomous" aria-hidden="${!autonomous}" ${autonomous ? "" : "inert"}>
     ${renderPlanStatus(plan, true)}
     <div class="plan-facts">
-      <div><span>今日事件</span><strong>${events.length}</strong><small>只来自已启用能力</small></div>
-      <div><span>下一事件</span><strong>${next?.time ? esc(next.time) : "—"}</strong><small>${esc(next?.label || "暂无待执行事件")}</small></div>
-      <div><span>评论 / 私信上限</span><strong>${fmt(plan.reply_cap ?? plan.reply_target)} / ${fmt(plan.private_cap ?? plan.private_target)}</strong><small>只在有真实消息时回复，不要求用完</small></div>
-      <div><span>计划来源</span><strong>${plan.generation_status === "error" ? "无新增事件" : "当前模型"}</strong><small>仅保存时更新当天计划</small></div>
+      <div><span>今天的安排</span><strong>${events.length}</strong><small>只来自已启用能力</small></div>
+      <div><span>下一件事</span><strong>${next?.time ? esc(next.time) : "—"}</strong><small>${esc(next?.label || "没有要做的了")}</small></div>
+      <div><span>评论 / 私信上限</span><strong>${fmt(plan.reply_cap ?? plan.reply_target)} / ${fmt(plan.private_cap ?? plan.private_target)}</strong><small>有人找才回，不用做满</small></div>
+      <div><span>计划来源</span><strong>${plan.generation_status === "error" ? "没有新安排" : "当前模型"}</strong><small>仅保存时更新当天计划</small></div>
     </div>
-    ${renderConfigSection("自主计划提示词", "作为 B站每日安排的附加提示，不会替换 AstrBot 原人设", ["AUTONOMOUS_PLAN_PROMPT"], "star", "", "embedded-section")}
+    ${renderConfigSection("自主计划提示词", "排日程时额外参考，不会改人设", ["AUTONOMOUS_PLAN_PROMPT"], "star", "", "embedded-section")}
   </section>`;
 }
 
@@ -2139,20 +2148,20 @@ function renderFixedTemplate(plan, autonomous) {
   return `<section class="plan-template fixed-template ${autonomous ? "" : "is-active"}" data-plan-template="fixed" aria-hidden="${autonomous}" ${autonomous ? "inert" : ""}>
     ${renderPlanStatus(plan, false)}
     <div class="fixed-target-grid">${["SLEEP_START", "SLEEP_END", "AUTONOMOUS_MIN_ACTION_GAP_MINUTES"].map((key) => renderField(key, { tile: true })).join("")}</div>
-    <section class="embedded-section fixed-times-section">${sectionHead("准确执行时刻", "对应功能关掉时，这一行的时刻不会排进日程", "calendar")}<div class="fixed-times-grid">${exactKeys.map((key) => renderField(key, { tile: true })).join("")}</div></section>
+    <section class="embedded-section fixed-times-section">${sectionHead("几点做什么", "功能关着时，这一行不生效", "calendar")}<div class="fixed-times-grid">${exactKeys.map((key) => renderField(key, { tile: true })).join("")}</div></section>
   </section>`;
 }
 
 function renderPlanModeCard(plan, autonomous, events) {
   return `<section class="card plan-mode-card">
-    <div class="plan-mode-head"><div><span>每日计划</span><h2>当天计划生成方式</h2><p>切换只修改草稿，只有点击“保存修改”才会重新生成当天计划。</p></div><div class="plan-mode-switch ${autonomous ? "is-autonomous" : "is-fixed"}" role="tablist" aria-label="当天计划模式"><button class="${autonomous ? "is-active" : ""}" data-plan-mode="autonomous" role="tab" aria-selected="${autonomous}" type="button">${icon("star")}自主安排</button><button class="${autonomous ? "" : "is-active"}" data-plan-mode="fixed" role="tab" aria-selected="${!autonomous}" type="button">${icon("clock")}固定计划</button><i aria-hidden="true"></i></div></div>
+    <div class="plan-mode-head"><div><span>每日计划</span><h2>今天的日程怎么来</h2><p>切换后点「保存修改」才生效。</p></div><div class="plan-mode-switch ${autonomous ? "is-autonomous" : "is-fixed"}" role="tablist" aria-label="当天计划模式"><button class="${autonomous ? "is-active" : ""}" data-plan-mode="autonomous" role="tab" aria-selected="${autonomous}" type="button">${icon("star")}自主安排</button><button class="${autonomous ? "" : "is-active"}" data-plan-mode="fixed" role="tab" aria-selected="${!autonomous}" type="button">${icon("clock")}固定计划</button><i aria-hidden="true"></i></div></div>
     <div class="plan-template-stage ${autonomous ? "show-autonomous" : "show-fixed"}">${renderAutonomousTemplate(plan, autonomous, events)}${renderFixedTemplate(plan, autonomous)}</div>
     ${renderAdminRanges()}
   </section>`;
 }
 
 function capabilitySummary(item) {
-  if (!currentValue(item.toggle)) return "总开关已关闭，不会生成相关事件";
+  if (!currentValue(item.toggle)) return "已关闭";
   if (item.id === "plan-generation") return currentValue("ENABLE_AUTONOMOUS_DAILY_PLAN") ? `每日计划：${currentValue("AUTONOMOUS_PLAN_GENERATION_MODE") === "fixed_time" ? currentValue("AUTONOMOUS_PLAN_GENERATION_TIME") : `休眠后 ${fmt(currentValue("AUTONOMOUS_PLAN_AFTER_SLEEP_MINUTES"))} 分钟`}` : "当前使用固定计划";
   if (item.id === "proactive") return `每天最多 ${fmt(currentValue("PROACTIVE_TIMES_COUNT"))} 轮 · 每轮 ${fmt(currentValue("PROACTIVE_VIDEO_COUNT"))} 个 · 全天视频上限 ${num(currentValue("PROACTIVE_DAILY_LIMIT"), 0) > 0 ? fmt(currentValue("PROACTIVE_DAILY_LIMIT")) : "不限"}`;
   if (item.id === "owner-share") return `个人喜好 ≥ ${fmt(currentValue("RECOMMEND_OWNER_MIN_SCORE"))} 分 · 每天最多 ${fmt(currentValue("RECOMMEND_OWNER_DAILY_LIMIT"))} 次`;
@@ -2186,7 +2195,7 @@ function refreshCapabilityCard(id) {
 
 function renderAutonomyDrawer(item) {
   const keys = item.keys.filter(hasKey);
-  modalRoot.innerHTML = `<div class="drawer-backdrop" data-drawer-backdrop><aside class="autonomy-drawer" role="dialog" aria-modal="true" aria-labelledby="autonomy-drawer-title"><header><span class="drawer-icon">${icon(item.icon)}</span><div><small>AUTONOMY CAPABILITY</small><h2 id="autonomy-drawer-title">${esc(item.title)}</h2><p>${esc(item.description)}</p></div><button class="modal-close" data-drawer-close type="button" aria-label="关闭">×</button></header><div class="drawer-toggle"><div><strong>总开关</strong><span>关闭后保存，相关事件会从当天计划移除。</span></div>${renderControl(item.toggle, state.schema[item.toggle])}</div><div class="drawer-fields">${renderFields(keys)}</div><footer><button class="button soft" data-drawer-close type="button">完成设置</button></footer></aside></div>`;
+  modalRoot.innerHTML = `<div class="drawer-backdrop" data-drawer-backdrop><aside class="autonomy-drawer" role="dialog" aria-modal="true" aria-labelledby="autonomy-drawer-title"><header><span class="drawer-icon">${icon(item.icon)}</span><div><small>AUTONOMY CAPABILITY</small><h2 id="autonomy-drawer-title">${esc(item.title)}</h2><p>${esc(item.description)}</p></div><button class="modal-close" data-drawer-close type="button" aria-label="关闭">×</button></header><div class="drawer-toggle"><div><strong>总开关</strong><span>关掉并保存后，今天的日程里也会去掉。</span></div>${renderControl(item.toggle, state.schema[item.toggle])}</div><div class="drawer-fields">${renderFields(keys)}</div><footer><button class="button soft" data-drawer-close type="button">完成设置</button></footer></aside></div>`;
   bindConfigControls(modalRoot);
   bindStepperControls(modalRoot);
   const close = () => {
@@ -2216,7 +2225,7 @@ function hasEventCreatingCapability() {
 
 function renderBeginnerGuide() {
   if (hasEventCreatingCapability()) return "";
-  return `<div class="beginner-guide" role="note"><svg viewBox="0 0 180 62" aria-hidden="true"><path d="M12 8 C24 44 70 53 142 34" /><path d="M132 25 L143 34 L130 42" /></svg><div><strong>今天还没有可生成日程的主动能力</strong><span>先在下方开启“主动浏览”“动态发布”或其他能力，内容挑选和给主人分享会跟随主动浏览工作。</span></div></div>`;
+  return `<div class="beginner-guide" role="note"><svg viewBox="0 0 180 62" aria-hidden="true"><path d="M12 8 C24 44 70 53 142 34" /><path d="M132 25 L143 34 L130 42" /></svg><div><strong>还没打开会自己做的事</strong><span>先在下面打开看视频、发动态或别的功能。</span></div></div>`;
 }
 
 function renderAutonomy() {
@@ -2228,17 +2237,17 @@ function renderAutonomy() {
   const upcomingCount = phases.filter((phase) => phase === "upcoming").length;
   const overdueCount = phases.filter((phase) => phase === "overdue").length;
   const invalidCount = phases.filter((phase) => phase === "invalid").length;
-  return `${pageHead("AUTONOMY", "主动与作息", "Bot 自己会做的事（看视频、追番、发动态等）和每天的日程。活跃度决定日程里排多少件事。", `${button("重新生成今日计划", "regenerate-schedule", "refresh", "primary")}`)}
-    <section class="card capability-section">${sectionHead("主动功能", "每张卡片的开关决定做不做这件事，「详细设置」里调次数和细节；关掉后不再排进日程", "controller")}${renderCapabilityCards()}</section>
-    <section class="card section-card behavior-section">${sectionHead("互动的最低评分", "看完视频打分，分数达到这里设的线才会点赞、投币、收藏、评论或关注", "controller")}${renderBehaviorMatrix()}</section>
+  return `${pageHead("AUTONOMY", "主动与作息", "Bot 自己做的事和每天的日程。活跃度越高，做得越多。", `${button("重新生成今日计划", "regenerate-schedule", "refresh", "primary")}`)}
+    <section class="card capability-section">${sectionHead("主动功能", "开关决定做不做，次数和细节在「详细设置」里", "controller")}${renderCapabilityCards()}</section>
+    <section class="card section-card behavior-section">${sectionHead("互动的最低评分", "看完打的分到了这条线，才会点赞、投币、收藏、评论或关注", "controller")}${renderBehaviorMatrix()}</section>
     ${renderActivityControl()}
     <section class="schedule-layout">
       <article class="card ring-card">
-        ${sectionHead("24 小时时刻事件环", "", "clock", statusPill(autonomous ? "Bot 自主" : "固定计划", autonomous ? "violet" : "neutral"))}
+        ${sectionHead("24 小时日程", "", "clock", statusPill(autonomous ? "Bot 自主" : "固定计划", autonomous ? "violet" : "neutral"))}
         ${renderScheduleRing(events)}
         <div class="ring-legend">${Object.entries(EVENT_STYLES).map(([key, item]) => `<span><i style="--a:${item.gradient[0]};--b:${item.gradient[1]}"></i>${esc(item.label)}</span>`).join("")}</div>
       </article>
-      <aside class="schedule-side"><article class="card event-card">${sectionHead("今日事件", `${completedCount} 已完成 · ${upcomingCount} 待执行${overdueCount ? ` · ${overdueCount} 已错过` : ""}${invalidCount ? ` · ${invalidCount} 时间无效` : ""}`, "calendar")}${renderSelectedEvent(events)}${renderEventList(events)}${renderBeginnerGuide()}</article></aside>
+      <aside class="schedule-side"><article class="card event-card">${sectionHead("今天的安排", `${completedCount} 已完成 · ${upcomingCount} 没做${overdueCount ? ` · ${overdueCount} 已错过` : ""}${invalidCount ? ` · ${invalidCount} 时间无效` : ""}`, "calendar")}${renderSelectedEvent(events)}${renderEventList(events)}${renderBeginnerGuide()}</article></aside>
     </section>
     ${renderPlanModeCard(plan, autonomous, events)}`;
 }
@@ -2366,7 +2375,7 @@ function renderTodayIdea(item) {
 function renderTodayIdeas(ideas, isToday) {
   if (!ideas.length) return "";
   const waiting = ideas.filter((item) => item.state === "pending").length;
-  const subtitle = isToday ? "还在等的，和今天进池、发掉、作废、过期的" : "那天进池、发掉、作废、过期的";
+  const subtitle = isToday ? "想发还没发的，和今天新加、发掉、作废的" : "那天新加、发掉、作废的";
   return `<section class="card idea-pool">${sectionHead("动态池子", subtitle, "lightning", isToday ? statusPill(`${waiting} 条在等`, "violet") : "")}
     <div class="idea-list">${ideas.map(renderTodayIdea).join("")}</div></section>`;
 }
@@ -2415,16 +2424,16 @@ function renderToday() {
 function renderMemory() {
   const m = state.memory || {};
   const isolation = m.isolation_mode === "safe_share" ? "安全共享" : "平台隔离";
-  return `${pageHead("MEMORY", "记忆与关系", "记忆数量、用户画像和好感度；备忘录、转告主人、B站和 QQ 之间的记忆隔离也在这里。", button("刷新数据", "refresh-memory", "refresh"))}
+  return `${pageHead("MEMORY", "记忆与关系", "Bot 记得的事、认识的人和好感度。", button("刷新数据", "refresh-memory", "refresh"))}
     <section class="metrics-grid four">
       ${metricCard("记忆总量", fmt(m.total), num(m.other) ? `全部记忆，其中 ${fmt(m.other)} 条不属于下面几类` : "全部记忆", "memory-card", "blue")}
       ${metricCard("评论", fmt(m.comment), "B站评论区里的对话", "message", "pink")}
       ${metricCard("私信", fmt(m.private), "B站私信里的对话", "user", "violet")}
-      ${metricCard("对话总结", fmt(m.summary), "同一个人、同一个评论区的对话多了压缩成的总结", "save", "blue")}
-      ${metricCard("视频", fmt(m.video), "看过的视频，包括回复评论时顺带看的", "video", "orange")}
-      ${metricCard("番剧", fmt(m.bangumi), "看过的番剧，进长期后每个系列一条", "star", "pink")}
-      ${metricCard("动态", fmt(m.dynamic), "看到的动态和自己发的动态", "lightning", "violet")}
-      ${metricCard("直播", fmt(m.live), "直播间里的事件", "play", "orange")}
+      ${metricCard("对话总结", fmt(m.summary), "聊多了压缩成的总结", "save", "blue")}
+      ${metricCard("视频", fmt(m.video), "看过的视频", "video", "orange")}
+      ${metricCard("番剧", fmt(m.bangumi), "看过的番剧", "star", "pink")}
+      ${metricCard("动态", fmt(m.dynamic), "看到的和自己发的动态", "lightning", "violet")}
+      ${metricCard("直播", fmt(m.live), "直播间里发生的事", "play", "orange")}
     </section>
     <section class="memory-grid">
       <article class="card relationship-card">
@@ -2432,23 +2441,48 @@ function renderMemory() {
         <div class="profile-list">${state.profiles.length ? state.profiles.slice(0, 12).map(renderProfile).join("") : `<div class="empty-inline">尚未积累用户画像</div>`}</div>
       </article>
       <aside class="memory-side">
-        <article class="card memory-policy">${sectionHead("记忆隔离", "B站和 QQ 之间的记忆现在是否相通", "lock")}
-          <div class="policy-status"><span class="policy-icon">${icon(m.isolation_mode === "safe_share" ? "unlock" : "lock")}</span><div><strong>${esc(isolation)}</strong><p>${m.safe_share ? "仅给主人侧共享经过硬脱敏的无害趣事。" : "B站与 QQ/AstrBot 的具体记忆默认互不注入。"}</p></div></div>
+        <article class="card memory-policy">${sectionHead("记忆隔离", "B站和 QQ 的记忆通不通", "lock")}
+          <div class="policy-status"><span class="policy-icon">${icon(m.isolation_mode === "safe_share" ? "unlock" : "lock")}</span><div><strong>${esc(isolation)}</strong><p>${m.safe_share ? "只把去掉隐私的趣事讲给主人。" : "B站和 QQ 的记忆互不相通。"}</p></div></div>
         </article>
-        <article class="card memory-maintenance">${sectionHead("记忆维护", "清理超过保留周期的老化记录", "trash")}
-          <p>清理不会删除仍在保留期内的记忆，也不会重置用户好感度。</p>${button("清理过期记忆", "purge-memory", "trash", "danger")}
+        <article class="card memory-maintenance">${sectionHead("记忆维护", "删掉放太久的记忆", "trash")}
+          <p>还在保留期内的不会删，好感度也不变。</p>${button("清理过期记忆", "purge-memory", "trash", "danger")}
           ${renderMemoryCleanup()}
         </article>
       </aside>
     </section>
-    ${renderConfigSection("记忆清理", "记忆按评分和天数分阶段删除，删除前都会备份；看过的视频不会因此重看", ["MEMORY_LOW_SCORE_KEEP_DAYS", "MEMORY_LONG_TERM_KEEP_DAYS", "ENABLE_VIDEO_LONG_TERM_MEMORY", "VIDEO_MEMORY_DETAIL_DAYS", "VIDEO_MEMORY_FADE_DAYS", "VIDEO_LOW_SCORE_FORGET_BELOW", "VIDEO_LOW_SCORE_FORGET_DAYS"], "trash")}
-    ${renderConfigSection("好感度与画像", "好感度到了画像门槛的人才会记画像；每个好感等级用哪段提示词也在这里", ["ENABLE_AFFECTION", "ENABLE_MOOD", "PROFILE_AFFECTION_LINE", "AFFECTION_PROMPT_SPECIAL", "AFFECTION_PROMPT_CLOSE", "AFFECTION_PROMPT_FRIEND", "AFFECTION_PROMPT_NORMAL", "AFFECTION_PROMPT_STRANGER", "AFFECTION_PROMPT_COLD"], "heart")}
-    ${renderConfigSection("看收藏夹修正画像", "每周一次，读主人和好感高的人公开的收藏夹，用来修正画像", ["ENABLE_FAVORITE_PROFILE", "FAVORITE_PROFILE_DAY", "FAVORITE_PROFILE_MIN_LEVEL", "FAVORITE_PROFILE_FRIENDS_PER_WEEK"], "star")}
+    ${renderMemes()}
+    ${renderConfigSection("记忆清理", "哪些记忆放多久删。删前会备份，看过的视频不会重看", ["MEMORY_LOW_SCORE_KEEP_DAYS", "MEMORY_LONG_TERM_KEEP_DAYS", "ENABLE_VIDEO_LONG_TERM_MEMORY", "VIDEO_MEMORY_DETAIL_DAYS", "VIDEO_MEMORY_FADE_DAYS", "VIDEO_LOW_SCORE_FORGET_BELOW", "VIDEO_LOW_SCORE_FORGET_DAYS"], "trash")}
+    ${renderConfigSection("好感度与画像", "多少好感才记画像，每个等级怎么说话", ["ENABLE_AFFECTION", "ENABLE_MOOD", "PROFILE_AFFECTION_LINE", "AFFECTION_PROMPT_SPECIAL", "AFFECTION_PROMPT_CLOSE", "AFFECTION_PROMPT_FRIEND", "AFFECTION_PROMPT_NORMAL", "AFFECTION_PROMPT_STRANGER", "AFFECTION_PROMPT_COLD"], "heart")}
+    ${renderConfigSection("看收藏夹修正画像", "每周看一次主人和好感高的人公开的收藏夹，更新画像", ["ENABLE_FAVORITE_PROFILE", "FAVORITE_PROFILE_DAY", "FAVORITE_PROFILE_MIN_LEVEL", "FAVORITE_PROFILE_FRIENDS_PER_WEEK"], "star")}
     <div class="two-column">
-      ${renderConfigSection("备忘录与永久记忆", "回复时 Bot 可以把别人推荐的内容记成备忘、之后排进日程去看；也可以改自己的永久记忆", ["ENABLE_MEMO", "MEMO_DAILY_TASKS", "MEMO_MAX_PENDING", "ENABLE_SELF_MEMORY", "SELF_MEMORY_OWNER_ONLY"], "memory-card")}
-      ${renderConfigSection("转告主人", "遇到特别想吐槽或分享的评论、私信，在 QQ 上发给主人", ["ENABLE_TELL_OWNER", "TELL_OWNER_QQ_UMO", "TELL_OWNER_DAILY_LIMIT", "TELL_OWNER_GAP_HOURS"], "heart")}
+      ${renderConfigSection("备忘录与永久记忆", "把别人推荐的记下来，之后去看；也可以改自己的永久记忆", ["ENABLE_MEMO", "MEMO_DAILY_TASKS", "MEMO_MAX_PENDING", "ENABLE_SELF_MEMORY", "SELF_MEMORY_OWNER_ONLY"], "memory-card")}
+      ${renderConfigSection("转告主人", "遇到想吐槽、想分享的评论和私信，在 QQ 上告诉主人", ["ENABLE_TELL_OWNER", "TELL_OWNER_QQ_UMO", "TELL_OWNER_DAILY_LIMIT", "TELL_OWNER_GAP_HOURS"], "heart")}
     </div>
-    ${renderConfigSection("记忆隔离与隐私", "B站和 QQ 的记忆默认互不相通；打开共享后也只给主人看脱敏后的摘要", ["MEMORY_ISOLATION_MODE", "ENABLE_PRIVACY_REDACTION", "MEMORY_BLOCKED_PREFIXES", "MEMORY_BLOCKED_KEYWORDS", "CROSS_PLATFORM_MEMORY_PROMPT"], "memory-card")}`;
+    ${renderConfigSection("记忆隔离与隐私", "B站和 QQ 的记忆默认不相通；打开后也只把去掉隐私的讲给主人", ["MEMORY_ISOLATION_MODE", "ENABLE_PRIVACY_REDACTION", "MEMORY_BLOCKED_PREFIXES", "MEMORY_BLOCKED_KEYWORDS", "CROSS_PLATFORM_MEMORY_PROMPT"], "memory-card")}`;
+}
+
+function renderMeme(item) {
+  const dates = [item.learned_at && `${item.learned_at} 学会`, item.expires_at && `${item.active ? "用到" : "到期"} ${item.expires_at}`].filter(Boolean).join(" · ");
+  return `<article class="idea-item">
+    <div class="tl-head"><h3>${esc(item.phrase)}</h3>${statusPill(item.active ? "在用" : "过期了", item.active ? "green" : "neutral")}</div>
+    ${item.meaning ? `<p class="tl-text">${esc(item.meaning)}</p>` : ""}
+    ${(item.contexts || []).length ? `<p class="tl-meta">适合：${esc(item.contexts.join("、"))}</p>` : ""}
+    ${item.avoid ? `<p class="tl-meta">别用在：${esc(item.avoid)}</p>` : ""}
+    ${(item.seen || []).map((text) => `<blockquote class="tl-quote">${esc(text)}</blockquote>`).join("")}
+    ${dates ? `<p class="tl-meta">${esc(dates)}</p>` : ""}
+  </article>`;
+}
+
+function renderMemes() {
+  const data = state.memes || {};
+  const items = data.memes || [];
+  const active = items.filter((item) => item.active).length;
+  const note = data.error ? `梗没读出来：${data.error}`
+    : data.blocked ? `${data.blocked}。在「全部配置」的「性格演化」和「联网搜索」里设置。`
+    : items.length ? "" : "还没学到。同一个说法见过 2 次、查得到意思才会记下。";
+  return `<section class="card idea-pool">${sectionHead("学会的梗", data.last_run ? `每周学一次，最多同时用 2 个；上次 ${data.last_run}` : "每周学一次，最多同时用 2 个", "star", statusPill(`${active} 个在用`, active ? "green" : "neutral"))}
+    ${note ? `<p class="tl-meta">${esc(note)}</p>` : ""}
+    ${items.length ? `<div class="idea-list">${items.map(renderMeme).join("")}</div>` : ""}</section>`;
 }
 
 function renderMemoryCleanup() {
@@ -2457,7 +2491,7 @@ function renderMemoryCleanup() {
   const last = c.error ? `上次清理失败：${c.error}` : r ? `${c.finished_at || ""} 上次清理：重评 ${fmt(r.evaluated)} 条，删除 ${fmt(r.removed_chat)} 条无关聊天、${fmt(r.removed_share_previews)} 条分享解析记录${r.failed ? `，${fmt(r.failed)} 条评估失败留待下次` : ""}` : "";
   const nothing = !c.running && !num(c.pending) && !num(c.share_previews);
   return `<div class="memory-cleanup"><strong>清理无关记忆</strong>
-    <p>${c.running ? "正在按当前评分标准逐批检查，完成后这里会显示结果。" : nothing ? "旧聊天记忆都已按当前标准检查过，没有分享解析记录需要删除。" : `按当前评分标准重新检查 ${fmt(c.pending)} 条旧聊天记忆，删掉打招呼、复读这类没用的；同时删除 ${fmt(c.share_previews)} 条分享解析记录。删掉的内容会先备份成文件。`}</p>
+    <p>${c.running ? "正在检查，完成后显示结果。" : nothing ? "都检查过了，没有要删的。" : `重新检查 ${fmt(c.pending)} 条旧聊天记忆，删掉打招呼、复读这类没用的，再删掉 ${fmt(c.share_previews)} 条分享解析记录。删前会备份。`}</p>
     ${last ? `<small>${esc(last)}</small>` : ""}
     <button class="button soft" data-action="cleanup-memory" type="button" ${c.running || nothing ? "disabled" : ""}>${c.running ? `<i class="dock-spinner"></i>清理中` : `${icon("trash")}清理无关记忆`}</button>
   </div>`;
@@ -2487,12 +2521,12 @@ function watchMemoryCleanup() {
 
 // 没到过画像门槛的人：画像等每晚清算才删，这之前不显示内容，只说明会怎样
 const PROFILE_BELOW_LINE = {
-  tonight: "好感度没有到过画像门槛，这份画像会在今晚整理时删除（删除前备份）",
-  affection_off: "好感度没有到过画像门槛；好感度功能关闭时不会删除画像",
+  tonight: "好感不够，今晚会删掉这份画像（先备份）",
+  affection_off: "好感不够；好感度功能关着，画像先留着",
 };
 
 function profileNote(profile) {
-  if (profile.has_profile === false) return `<p>没有画像：好感度没有到过画像门槛，只记了分数</p>`;
+  if (profile.has_profile === false) return `<p>好感不够，只记分数，没有画像</p>`;
   if (profile.below_line) return `<p>${esc(PROFILE_BELOW_LINE[profile.below_line] || PROFILE_BELOW_LINE.tonight)}</p>`;
   return `<p>${esc(profile.impression || "还没有形成印象")}</p><div class="profile-tags">${(profile.tags || []).map((tag) => `<span>${esc(tag)}</span>`).join("")}</div>`;
 }
@@ -2511,7 +2545,7 @@ function securityCount(keys) {
 function renderToolSummary() {
   const allowed = Array.isArray(currentValue("BILI_TOOL_ALLOWLIST")) ? currentValue("BILI_TOOL_ALLOWLIST") : [];
   const selected = state.availableTools.filter((tool) => allowed.includes(tool.name) && tool.compatible && tool.active !== false);
-  return `<div class="tool-picker-summary"><div class="tool-picker-copy"><span class="tool-picker-icon">${icon("controller")}</span><div><strong>${selected.length ? `已允许 ${selected.length} 个B站私信回复工具` : "B站私信回复不调用查询工具"}</strong><p>${selected.length ? selected.map((tool) => tool.label || tool.name).join("、") : "仍可正常回复B站私信，但不会为回答额外查询公开信息。"}</p></div></div><button class="button soft" data-action="open-tool-picker" type="button">${icon("settings")}选择工具</button></div>`;
+  return `<div class="tool-picker-summary"><div class="tool-picker-copy"><span class="tool-picker-icon">${icon("controller")}</span><div><strong>${selected.length ? `已允许 ${selected.length} 个B站私信回复工具` : "B站私信回复不调用查询工具"}</strong><p>${selected.length ? selected.map((tool) => tool.label || tool.name).join("、") : "照常回私信，只是不查资料。"}</p></div></div><button class="button soft" data-action="open-tool-picker" type="button">${icon("settings")}选择工具</button></div>`;
 }
 
 function refreshToolSummary() {
@@ -2524,32 +2558,32 @@ function refreshToolSummary() {
 function renderSecurity() {
   const isolated = currentValue("BILI_TOOL_ISOLATION_ENABLED") !== false;
   const memoryMode = currentValue("MEMORY_ISOLATION_MODE") || "isolated";
-  return `${pageHead("TOOLS & SECURITY", "工具与安全", "Bot 能调用哪些工具，B站内容和 QQ 之间的权限隔离、风控，以及所有对外动作的总限流。", button("刷新审计", "refresh-security", "refresh"))}
-    ${renderConfigSection("QQ 里叫 Bot 做事", "在 QQ 私聊或群里让 Bot 查视频、看视频、刷视频、看番，或代为点赞评论。管理员说了就做；别人能用什么看下面几项", ["ENABLE_LLM_TOOLS", "SECURITY_ALLOW_NON_ADMIN_WATCH", "SECURITY_ALLOW_NON_ADMIN_READ_TOOLS", "SECURITY_ENABLE_PRIVATE_READ_TOOLS", "SECURITY_ENABLE_WRITE_TOOLS", "SECURITY_WRITE_REQUIRE_CONFIRM", "BILI_TOOL_AUDIT_ENABLED"], "controller")}
-    <section class="card section-card tool-access-card">${sectionHead("B站评论和私信里的工具调用", "Bot 回复B站评论、私信时能不能先查资料、去看别人提到的视频（名单里勾上看视频）。只开放只读查询，不会执行命令或写操作", "controller")}
+  return `${pageHead("TOOLS & SECURITY", "工具与安全", "Bot 能用哪些工具，怎么防骚扰、防刷屏。", button("刷新审计", "refresh-security", "refresh"))}
+    ${renderConfigSection("QQ 里叫 Bot 做事", "让 Bot 查视频、看视频、看番、点赞评论。管理员说了就做，别人能用什么在下面设置", ["ENABLE_LLM_TOOLS", "SECURITY_ALLOW_NON_ADMIN_WATCH", "SECURITY_ALLOW_NON_ADMIN_READ_TOOLS", "SECURITY_ENABLE_PRIVATE_READ_TOOLS", "SECURITY_ENABLE_WRITE_TOOLS", "SECURITY_WRITE_REQUIRE_CONFIRM", "BILI_TOOL_AUDIT_ENABLED"], "controller")}
+    <section class="card section-card tool-access-card">${sectionHead("B站评论和私信里的工具调用", "回B站评论、私信时能不能先查资料、看视频。只能查，不能执行命令", "controller")}
       ${renderFields(["COMMENT_CONTEXT_ENABLED", "COMMENT_CONTEXT_MAX_CALLS", "BILI_ALLOW_SEARCH_TOOLS"])}
       ${renderToolSummary()}
     </section>
-    <section class="security-hero ${isolated ? "is-safe" : "is-risk"}"><span>${icon(isolated ? "lock" : "unlock")}</span><div><small>权限隔离</small><h2>${isolated ? "B站端权限已隔离" : "权限隔离已关闭"}</h2><p>${isolated ? "B站评论和私信不能触发 AstrBot/QQ 命令、文件、Shell 或写操作。" : "建议重新打开。即使关闭，B站端能用的工具仍只限上面勾选的只读工具。"}</p></div></section>
+    <section class="security-hero ${isolated ? "is-safe" : "is-risk"}"><span>${icon(isolated ? "lock" : "unlock")}</span><div><small>权限隔离</small><h2>${isolated ? "B站消息碰不到 QQ 命令" : "隔离已关闭"}</h2><p>${isolated ? "B站上的消息不能让 Bot 执行命令、读写文件。" : "建议打开。关掉后，B站那边也只能用上面勾选的工具。"}</p></div></section>
     <section class="metrics-grid four">
-      ${metricCard("今日安全事件", fmt(state.security.today_total), "过滤、拒绝与审计总数", "shield", "blue")}
+      ${metricCard("今天拦下的", fmt(state.security.today_total), "过滤和拒绝的总数", "shield", "blue")}
       ${metricCard("内容过滤", fmt(securityCount(["low_value_filtered", "duplicate_filtered", "ad_filtered"])), "低价值、复读与广告", "message", "green")}
-      ${metricCard("工具拒绝", fmt(securityCount(["bili_tool_denied"])), "未授权请求未执行", "lock", "violet")}
-      ${metricCard("记忆策略", memoryMode === "safe_share" ? "安全共享" : "平台隔离", "仅向主人侧开放脱敏摘要", "memory-card", "orange")}
+      ${metricCard("工具拒绝", fmt(securityCount(["bili_tool_denied"])), "不让用的工具没执行", "lock", "violet")}
+      ${metricCard("记忆策略", memoryMode === "safe_share" ? "安全共享" : "平台隔离", "B站和 QQ 的记忆通不通", "memory-card", "orange")}
     </section>
-    ${renderConfigSection("权限隔离与注入防护", "把评论、私信、视频标题当作不可信内容，不让它们改变 Bot 的指令或拿到额外权限", ["BILI_TOOL_ISOLATION_ENABLED", "BILI_PROMPT_INJECTION_DEFENSE"], "shield")}
-    ${renderConfigSection("恶意告警与自动拉黑", "有人恶意骚扰时通知主人，达到条件自动拉黑", ["ABUSE_ALERT_MODE", "ABUSE_ALERT_QQ_UMO", "ABUSE_ALERT_SCORE_THRESHOLD", "ENABLE_AUTO_BLOCK", "BLOCK_WHITELIST_UIDS", "AUTO_BLOCK_SCORE", "AUTO_BLOCK_NEGATIVE_TIMES"], "lightning")}
-    ${renderConfigSection("私信安全", "危险私信自动拉黑、拉黑白名单和可信链接域名", ["PRIVATE_MESSAGE_AUTO_BLOCK", "PRIVATE_MESSAGE_BLOCK_WHITELIST_UIDS", "PRIVATE_MESSAGE_TRUSTED_DOMAINS"], "user")}
-    ${renderConfigSection("对外动作总限流", "评论、私信、点赞、发动态等所有对外动作合计的上限，防止几个功能加起来刷屏", ["BEHAVIOR_BUDGET_ENABLED", "BEHAVIOR_GLOBAL_MAX_PER_MINUTE", "BEHAVIOR_GLOBAL_DAILY_LIMIT", "BEHAVIOR_ACTION_TIMEOUT_SECONDS"], "shield")}`;
+    ${renderConfigSection("防止 B站消息指挥 Bot", "防止有人用评论、私信骗 Bot 听命令", ["BILI_TOOL_ISOLATION_ENABLED", "BILI_PROMPT_INJECTION_DEFENSE"], "shield")}
+    ${renderConfigSection("恶意告警与自动拉黑", "有人骚扰时告诉主人，严重的自动拉黑", ["ABUSE_ALERT_MODE", "ABUSE_ALERT_QQ_UMO", "ABUSE_ALERT_SCORE_THRESHOLD", "ENABLE_AUTO_BLOCK", "BLOCK_WHITELIST_UIDS", "AUTO_BLOCK_SCORE", "AUTO_BLOCK_NEGATIVE_TIMES"], "lightning")}
+    ${renderConfigSection("私信安全", "自动拉黑谁、不拉黑谁、哪些链接可信", ["PRIVATE_MESSAGE_AUTO_BLOCK", "PRIVATE_MESSAGE_BLOCK_WHITELIST_UIDS", "PRIVATE_MESSAGE_TRUSTED_DOMAINS"], "user")}
+    ${renderConfigSection("对外动作总限流", "评论、私信、点赞、动态加起来的上限，防止刷屏", ["BEHAVIOR_BUDGET_ENABLED", "BEHAVIOR_GLOBAL_MAX_PER_MINUTE", "BEHAVIOR_GLOBAL_DAILY_LIMIT", "BEHAVIOR_ACTION_TIMEOUT_SECONDS"], "shield")}`;
 }
 
 function renderAccount() {
   const a = state.account || {};
   const loggedIn = Boolean(a.logged_in);
-  return `${pageHead("ACCOUNT", "账号连接", "B站账号的登录状态、扫码登录和主人身份。", button("检查账号", "refresh-account", "refresh"))}
-    ${loggedIn ? `<section class="account-hero card"><div class="account-avatar">${a.avatar ? `<img src="${esc(a.avatar)}" alt="${esc(a.name || "B站账号")}" />` : icon("user")}</div><div class="account-copy"><span>已连接</span><h2>${esc(a.name || "B站账号")}</h2><p>UID ${esc(a.uid || "—")} · Lv${fmt(a.level)} · ${a.running ? "后台运行中" : "后台未运行"}</p></div><div class="account-actions">${statusPill("连接正常", "green")}${button("退出账号", "logout", "arrow-left", "danger")}</div></section>` : `<section class="login-layout"><article class="card qr-card">${sectionHead("扫码连接 B站", "二维码由插件实时向B站申请，登录凭据不会显示在页面中", "user")}<div id="qr-box" class="qr-box"><div class="qr-loading"><i></i><span>正在申请二维码…</span></div></div><div class="qr-status"><span class="status-dot"></span><strong id="qr-status">等待生成</strong></div>${button("重新生成二维码", "generate-qr", "refresh", "soft")}</article><article class="card login-help">${sectionHead("连接检查", "如果二维码无法显示，请按顺序排查", "shield")}<ol><li><span>1</span><div><strong>检查网络</strong><p>AstrBot 主机需要能够访问 B站登录接口。</p></div></li><li><span>2</span><div><strong>查看明确错误</strong><p>生成失败原因会直接显示在二维码区域，不再留空。</p></div></li><li><span>3</span><div><strong>扫码确认</strong><p>在 B站客户端完成扫码后还需要点击确认登录。</p></div></li></ol><p class="login-reason">${esc(a.reason || "当前没有有效登录凭据")}</p></article></section>`}
-    ${loggedIn ? `<section class="metrics-grid four">${metricCard("今日评论回复", fmt(a.comment_reply_count), "账号已发送的评论回复", "message", "pink")}${metricCard("今日私信回复", fmt(a.private_reply_count), "账号已发送的私信回复", "user", "violet")}${metricCard("记忆", fmt(a.memory_count), "与当前角色相关", "memory-card", "blue")}${metricCard("好感度总量", fmt(a.affection_total), "所有已记录用户合计", "heart", "orange")}</section>` : ""}
-    ${renderConfigSection("主人身份", "用于私信推荐、@主人和安全的跨平台记忆共享校验", ["OWNER_MID", "OWNER_NAME", "OWNER_BILI_NAME"], "heart")}`;
+  return `${pageHead("ACCOUNT", "账号连接", "登录 B站账号，填写主人是谁。", button("检查账号", "refresh-account", "refresh"))}
+    ${loggedIn ? `<section class="account-hero card"><div class="account-avatar">${a.avatar ? `<img src="${esc(a.avatar)}" alt="${esc(a.name || "B站账号")}" />` : icon("user")}</div><div class="account-copy"><span>已连接</span><h2>${esc(a.name || "B站账号")}</h2><p>UID ${esc(a.uid || "—")} · Lv${fmt(a.level)} · ${a.running ? "后台运行中" : "后台未运行"}</p></div><div class="account-actions">${statusPill("连接正常", "green")}${button("退出账号", "logout", "arrow-left", "danger")}</div></section>` : `<section class="login-layout"><article class="card qr-card">${sectionHead("扫码连接 B站", "用 B站 App 扫码", "user")}<div id="qr-box" class="qr-box"><div class="qr-loading"><i></i><span>正在申请二维码…</span></div></div><div class="qr-status"><span class="status-dot"></span><strong id="qr-status">等待生成</strong></div>${button("重新生成二维码", "generate-qr", "refresh", "soft")}</article><article class="card login-help">${sectionHead("连接检查", "二维码出不来时看这里", "shield")}<ol><li><span>1</span><div><strong>检查网络</strong><p>AstrBot 所在的机器要能连上 B站。</p></div></li><li><span>2</span><div><strong>看报错</strong><p>失败原因会显示在二维码的位置。</p></div></li><li><span>3</span><div><strong>扫码确认</strong><p>扫完还要在 App 里点确认。</p></div></li></ol><p class="login-reason">${esc(a.reason || "当前没有有效登录凭据")}</p></article></section>`}
+    ${loggedIn ? `<section class="metrics-grid four">${metricCard("今日评论回复", fmt(a.comment_reply_count), "账号已发送的评论回复", "message", "pink")}${metricCard("今日私信回复", fmt(a.private_reply_count), "账号已发送的私信回复", "user", "violet")}${metricCard("记忆", fmt(a.memory_count), "Bot 记得的", "memory-card", "blue")}${metricCard("好感度总量", fmt(a.affection_total), "所有已记录用户合计", "heart", "orange")}</section>` : ""}
+    ${renderConfigSection("主人身份", "Bot 靠这个认出你，给你发私信、@你", ["OWNER_MID", "OWNER_NAME", "OWNER_BILI_NAME"], "heart")}`;
 }
 
 const BASIC_GROUP_ORDER = ["人设与模型", "记忆向量", "视觉模型", "联网搜索", "图片生成", "日报与周报", "性格演化", "账号与主人", "系统"];
@@ -2565,10 +2599,10 @@ function renderCacheCard() {
   const buckets = Object.entries(cache.buckets || {});
   const protectedItems = Array.isArray(cache.protected) ? cache.protected : ["B站 Cookie 与扫码登录状态", "记忆、画像与好感度", "日程和运行数据库"];
   return `<section class="card cache-card">
-    ${sectionHead("缓存与临时文件", `当前占用 ${formatBytes(cache.total_bytes)}；浏览媒体按任务隔离，清理不会影响登录与长期数据`, "settings", statusPill(formatBytes(cache.total_bytes), num(cache.total_bytes) > 0 ? "violet" : "green"))}
+    ${sectionHead("缓存与临时文件", `当前占用 ${formatBytes(cache.total_bytes)}；清理不影响登录和记忆`, "settings", statusPill(formatBytes(cache.total_bytes), num(cache.total_bytes) > 0 ? "violet" : "green"))}
     <div class="cache-bucket-grid">${buckets.map(([key, item]) => `<div class="cache-bucket"><span>${icon(key === "images" ? "sun" : key === "videos" ? "video" : key === "search" ? "search" : "user")}</span><div><small>${esc(item.label || key)}</small><strong>${formatBytes(item.bytes)}</strong></div></div>`).join("") || `<div class="empty-inline">当前没有可清理的临时文件</div>`}</div>
     <div class="cache-protection"><strong>${icon("shield")}始终保留</strong><div>${protectedItems.map((item) => `<span>${icon("check")}${esc(item)}</span>`).join("")}</div></div>
-    <div class="cache-actions"><div><strong>普通清理</strong><span>清除临时图片、视频与搜索缓存，保留当前登录二维码。</span></div><button class="button soft" data-action="cache-clean-normal" type="button">${icon("refresh")}普通清理</button><div><strong>深度清理</strong><span>额外清理过期二维码等一次性文件，仍不会删除 Cookie、记忆或数据库。</span></div><button class="button danger" data-action="cache-clean-deep" type="button">${icon("lightning")}深度清理</button></div>
+    <div class="cache-actions"><div><strong>普通清理</strong><span>清掉临时图片、视频和搜索缓存，保留登录二维码。</span></div><button class="button soft" data-action="cache-clean-normal" type="button">${icon("refresh")}普通清理</button><div><strong>深度清理</strong><span>再清掉过期二维码等文件，不会删 Cookie、记忆和数据库。</span></div><button class="button danger" data-action="cache-clean-deep" type="button">${icon("lightning")}深度清理</button></div>
   </section>`;
 }
 
@@ -2589,7 +2623,7 @@ function renderBasics() {
   });
   Object.entries(groups).forEach(([name, keys]) => {
   });
-  return `${pageHead("FOUNDATION", "基础设置", "人设和模型、记忆向量、视觉模型、联网搜索、日报周报等平时不常改的设置。功能相关的设置在各自的页面里。")}
+  return `${pageHead("FOUNDATION", "基础设置", "人设、模型、联网搜索、日报周报这些不常改的设置。")}
     ${renderCacheCard()}
     <section class="settings-search card"><span>${icon("search")}</span><input id="settings-search" type="search" value="${esc(state.settingsSearch)}" placeholder="搜索配置名称、说明或 KEY" aria-label="搜索基础设置" />${state.settingsSearch ? `<button data-action="clear-settings-search" type="button">清除</button>` : ""}</section>
     <div class="settings-summary"><span>共 ${allEntries.length} 项长期配置</span><span>当前显示 ${filtered.length} 项</span><span>${state.dirtyKeys.size} 项待保存</span></div>
@@ -2682,7 +2716,7 @@ function bindConfigControls(root = content) {
         const valueNode = root.querySelector("#activity-value") || content.querySelector("#activity-value");
         const labelNode = root.querySelector("#activity-label") || content.querySelector("#activity-label");
         if (valueNode) valueNode.textContent = sliderValue;
-        if (labelNode) labelNode.textContent = `${activityLabel(sliderValue)}状态 · 事件更频繁，活动时间也更长`;
+        if (labelNode) labelNode.textContent = `${activityLabel(sliderValue)}状态 · 做得更多，活动时间也更长`;
       }
       if (control.classList.contains("behavior-range")) {
         control.style.setProperty("--score", `${clamp(num(value), 0, 10) * 10}%`);
@@ -2859,7 +2893,7 @@ function setActiveScheduleEvent(index) {
   if (center) {
     const event = state.scheduleDraft.events?.[index] || events[index];
     const meta = eventPhaseMeta(event);
-    center.innerHTML = `<span>已选择事件</span><strong>${esc(eventWindow(event) ? `${event.start_time}–${event.end_time}` : event.time)}</strong><b>${esc(event.label)}</b><small>${meta.label} · ${meta.detail}</small>`;
+    center.innerHTML = `<span>选中的安排</span><strong>${esc(eventWindow(event) ? `${event.start_time}–${event.end_time}` : event.time)}</strong><b>${esc(event.label)}</b><small>${meta.label} · ${meta.detail}</small>`;
   }
   const style = EVENT_STYLES[events[index].kind] || EVENT_STYLES.proactive;
   const glow = content.querySelector(".ring-glow");
@@ -2897,7 +2931,7 @@ async function handleAction(action, source = null) {
     return;
   }
   if (action === "regenerate-schedule") {
-    const ok = await confirmModal("重新生成今日计划", "这会清空今天尚未完成的日程并立即根据当前活跃度与安全上限重新生成。", "重新生成");
+    const ok = await confirmModal("重新生成今日计划", "会清空今天没做完的日程，重新生成。", "重新生成");
     if (!ok) return;
     const regenerated = await apiPost("schedule/regenerate", {});
     state.schedule = { ...state.schedule, ...(regenerated || {}) };
@@ -2905,16 +2939,16 @@ async function handleAction(action, source = null) {
     renderCurrentPage();
     const plan = regenerated?.autonomous_plan;
     if (plan?.generation_status === "error") {
-      toast("今天不新增自动事件", `${plan.model_error || "计划模型暂时没有返回有效内容。"} 可稍后重新生成。`, "error");
+      toast("今天不会自动做事", `${plan.model_error || "模型没有给出能用的计划。"} 可稍后重新生成。`, "error");
     } else {
-      toast("今日计划已更新", "新计划已经过睡眠区间、最小间隔与安全上限校验");
+      toast("今日计划已更新", "今天的日程已更新");
     }
     return;
   }
   if (action === "cache-clean-normal" || action === "cache-clean-deep") {
     const deep = action === "cache-clean-deep";
     if (deep) {
-      const ok = await confirmModal("深度清理临时文件", "将额外清理过期二维码等一次性文件；Cookie、登录状态、记忆、画像、好感度和数据库不会被删除。", "确认深度清理", true);
+      const ok = await confirmModal("深度清理临时文件", "会清掉过期二维码等文件。Cookie、登录、记忆、画像、好感度和数据库都不动。", "确认深度清理", true);
       if (!ok) return;
     }
     try {
@@ -2928,7 +2962,7 @@ async function handleAction(action, source = null) {
     return;
   }
   if (action === "purge-memory") {
-    const ok = await confirmModal("清理过期记忆", "只删除超过保留期限的老化记录，不重置用户画像和好感度。", "确认清理");
+    const ok = await confirmModal("清理过期记忆", "只删放太久的记忆，画像和好感度不变。", "确认清理");
     if (!ok) return;
     const result = await apiPost("memory/purge", {});
     await refreshPageData("memory");
@@ -2939,7 +2973,7 @@ async function handleAction(action, source = null) {
   if (action === "cleanup-memory") {
     const c = state.memoryCleanup || {};
     const calls = Math.ceil(num(c.pending) / 20);
-    const ok = await confirmModal("清理无关记忆", `会按当前评分标准重新检查 ${num(c.pending)} 条旧聊天记忆（约调用 ${calls} 次总结模型），删除 1-3 分的无关内容，并删除 ${num(c.share_previews)} 条分享解析记录。只删原始聊天记录，不动总结、视频记忆和好感度；删掉的内容会备份到插件数据目录。`, "开始清理", true);
+    const ok = await confirmModal("清理无关记忆", `会重新检查 ${num(c.pending)} 条旧聊天记忆（约调用 ${calls} 次总结模型），删除 1-3 分的无关内容，并删除 ${num(c.share_previews)} 条分享解析记录。只删原始聊天记录，不动总结、视频记忆和好感度；删掉的内容会备份到插件数据目录。`, "开始清理", true);
     if (!ok) return;
     state.memoryCleanup = await apiPost("memory/cleanup", {}) || {};
     renderCurrentPage();
@@ -2955,7 +2989,7 @@ async function handleAction(action, source = null) {
     return;
   }
   if (action === "logout") {
-    const ok = await confirmModal("退出 B站账号", "退出后会清空插件保存的登录凭据，需要重新扫码才能继续自动互动。", "退出账号", true);
+    const ok = await confirmModal("退出 B站账号", "退出后要重新扫码，Bot 才能继续互动。", "退出账号", true);
     if (!ok) return;
     await apiPost("account/logout", {});
     state.account = await apiGet("account/info");
@@ -2966,11 +3000,11 @@ async function handleAction(action, source = null) {
 
 async function deleteTodayComment(rpid) {
   if (!rpid) return;
-  const ok = await confirmModal("删除这条评论", "会调用 B站接口删掉 Bot 发的这条评论，删了就找不回来。这里的记录会留着，标成「已删除」。", "确认删除", true);
+  const ok = await confirmModal("删除这条评论", "会从 B站删掉这条评论，找不回来。这里的记录留着，标成「已删除」。", "确认删除", true);
   if (!ok) return;
   try {
     const result = await apiPost("today/comment/delete", { rpid });
-    if (result?.delete_state === "unknown") toast("删除结果未知", "请求可能已经到了 B站，请到 B站确认；不会自动重试", "error");
+    if (result?.delete_state === "unknown") toast("删除结果未知", "可能已经删了，去 B站看一眼。不会自动重试", "error");
     else if (result?.delete_state === "succeeded") toast("已删除");
     else toast("已经在删了", "等一下再刷新看看");
   } catch (error) {
@@ -2981,11 +3015,11 @@ async function deleteTodayComment(rpid) {
 
 async function deleteTodayDynamic(ref) {
   if (!ref) return;
-  const ok = await confirmModal("删除这条动态", "会调用 B站接口删掉 Bot 发的这条动态，删了就找不回来。没记下编号的旧动态会先去 Bot 的空间按正文找。这里的记录会留着，标成「已删除」。", "确认删除", true);
+  const ok = await confirmModal("删除这条动态", "会从 B站删掉这条动态，找不回来。旧动态没记编号，会先去 Bot 的空间按正文找。这里的记录留着，标成「已删除」。", "确认删除", true);
   if (!ok) return;
   try {
     const result = await apiPost("today/dynamic/delete", { date: state.today?.date || "", ref });
-    if (result?.delete_state === "unknown") toast("删除结果未知", "请求可能已经到了 B站，请到 B站确认；不会自动重试", "error");
+    if (result?.delete_state === "unknown") toast("删除结果未知", "可能已经删了，去 B站看一眼。不会自动重试", "error");
     else if (result?.delete_state === "succeeded") toast("已删除");
     else toast("已经在删了", "等一下再刷新看看");
   } catch (error) {
@@ -3072,13 +3106,13 @@ async function saveDraft() {
     renderSidebar();
     renderCurrentPage();
     if (scheduleError) {
-      toast("保存未完成", scheduleError.message || "日程修改未写入，请检查时间间隔", "error");
+      toast("保存未完成", scheduleError.message || "日程没保存，检查一下时间间隔", "error");
     } else if (regeneratedPlan?.generation_status === "error") {
-      toast("配置已保存，并启用安全计划", `${regeneratedPlan.model_error || "计划模型暂时没有返回有效内容。"} 系统会按重试间隔再次尝试。`, "error");
+      toast("配置已保存，并启用安全计划", `${regeneratedPlan.model_error || "模型没有给出能用的计划。"} 系统会按重试间隔再次尝试。`, "error");
     } else if (refreshSchedule || scheduleNeedsSave) {
       toast("配置与今日计划已更新", `已保存 ${keys.length + (scheduleNeedsSave ? 1 : 0)} 项修改`);
     } else {
-      toast("配置已保存", keys.includes("PROXY_URL") ? "请重载插件，使所有网络连接应用新的代理设置。" : `已写入 ${keys.length} 项设置`);
+      toast("配置已保存", keys.includes("PROXY_URL") ? "重载插件后，新代理才会全部生效。" : `已写入 ${keys.length} 项设置`);
     }
   } catch (error) {
     state.isSaving = false;
@@ -3096,7 +3130,7 @@ function discardDraft() {
   updateSaveDock();
   renderSidebar();
   renderCurrentPage();
-  toast("已放弃修改", "配置与事件环已恢复为上次保存状态");
+  toast("已放弃修改", "已恢复到上次保存的样子");
 }
 
 
@@ -3125,8 +3159,8 @@ function renderToolPickerModal() {
     const haystack = `${tool.label || ""} ${tool.name || ""} ${tool.description || ""} ${tool.origin_name || ""}`.toLowerCase();
     return `<label class="tool-option ${checked ? "is-selected" : ""} ${enabled ? "" : "is-disabled"}" data-tool-option data-tool-search="${esc(haystack)}"><input data-tool-name="${esc(tool.name)}" type="checkbox" ${checked ? "checked" : ""} ${enabled ? "" : "disabled"}/><span class="tool-check">${icon(checked ? "unlock" : "lock")}</span><span class="tool-option-copy"><strong>${esc(tool.label || tool.name)}</strong><p>${esc(tool.description || "暂无说明")}</p><small>${esc(tool.reason || (enabled ? "只读安全能力" : "未适配"))}</small></span><span class="tool-state">${enabled ? (checked ? "已选择" : "可选择") : "不可用"}</span></label>`;
   };
-  const unavailableSummary = unavailableTools.length ? `<details class="tool-unavailable" data-tool-unavailable><summary><span>${icon("lock")}其他已注册工具（不可加入 B站只读白名单）</span><b>${unavailableTools.length} 项</b></summary><p>这些工具来自 AstrBot 内置工具、其他插件或 MCP；它们不是 B站只读适配器，因此不会进入白名单，也不会被 B站评论/私信上下文调用。</p><div class="tool-unavailable-list">${unavailableTools.slice(0, 80).map((tool) => `<span><strong>${esc(tool.label || tool.name)}</strong><small>${esc(tool.reason || "未提供 B站只读适配器")}</small></span>`).join("")}</div></details>` : "";
-  modalRoot.innerHTML = `<div class="modal-backdrop tool-picker-backdrop" data-modal-backdrop><div class="modal tool-modal" role="dialog" aria-modal="true" aria-labelledby="tool-modal-title"><div class="tool-modal-head"><span class="modal-icon">${icon("controller")}</span><div><h2 id="tool-modal-title">选择 B站端私信回复工具</h2><p>仅当B站私信用户提出查询请求时，私信回复模型才可调用已勾选工具；这里不控制 QQ/AstrBot 聊天工具。其他注册工具仅作说明，不会出现在可选白名单中。</p></div><button class="modal-close" data-tool-close type="button" aria-label="关闭">×</button></div><label class="tool-search">${icon("search")}<input id="tool-search-input" type="search" value="" placeholder="搜索 B站只读工具" /></label><div class="tool-modal-list">${[...groups.entries()].map(([group, items], index) => `<details class="tool-group" data-tool-group ${index < 2 ? "open" : ""}><summary><div><strong>${esc(group)}</strong><span data-group-count>${items.length} 项</span></div>${icon("arrow-right")}</summary><div class="tool-group-body">${items.map(optionHtml).join("")}</div></details>`).join("") || `<div class="empty-search">${icon("search")}<strong>当前没有可用的 B站只读适配器</strong><span>这不影响普通评论和私信处理。</span></div>`}<div class="empty-search tool-search-empty" hidden>${icon("search")}<strong>没有匹配工具</strong><span>换一个关键词试试。</span></div>${unavailableSummary}</div><div class="tool-modal-actions"><span>已选择 <b data-tool-selected-count>${state.toolPickerSelection.size}</b> 项</span><div><button class="button soft" data-tool-close type="button">取消</button><button class="button primary" data-tool-confirm type="button">${icon("save")}确认选择</button></div></div></div></div>`;
+  const unavailableSummary = unavailableTools.length ? `<details class="tool-unavailable" data-tool-unavailable><summary><span>${icon("lock")}其他工具（B站那边用不了）</span><b>${unavailableTools.length} 项</b></summary><p>这些是 AstrBot、别的插件或 MCP 的工具，回B站评论、私信时用不了。</p><div class="tool-unavailable-list">${unavailableTools.slice(0, 80).map((tool) => `<span><strong>${esc(tool.label || tool.name)}</strong><small>${esc(tool.reason || "未提供 B站只读适配器")}</small></span>`).join("")}</div></details>` : "";
+  modalRoot.innerHTML = `<div class="modal-backdrop tool-picker-backdrop" data-modal-backdrop><div class="modal tool-modal" role="dialog" aria-modal="true" aria-labelledby="tool-modal-title"><div class="tool-modal-head"><span class="modal-icon">${icon("controller")}</span><div><h2 id="tool-modal-title">选择 B站端私信回复工具</h2><p>B站私信里有人要查东西时，Bot 能用勾选的工具。QQ 那边不归这里管。</p></div><button class="modal-close" data-tool-close type="button" aria-label="关闭">×</button></div><label class="tool-search">${icon("search")}<input id="tool-search-input" type="search" value="" placeholder="搜索 B站只读工具" /></label><div class="tool-modal-list">${[...groups.entries()].map(([group, items], index) => `<details class="tool-group" data-tool-group ${index < 2 ? "open" : ""}><summary><div><strong>${esc(group)}</strong><span data-group-count>${items.length} 项</span></div>${icon("arrow-right")}</summary><div class="tool-group-body">${items.map(optionHtml).join("")}</div></details>`).join("") || `<div class="empty-search">${icon("search")}<strong>没有能用的工具</strong><span>不影响回评论和私信。</span></div>`}<div class="empty-search tool-search-empty" hidden>${icon("search")}<strong>没有匹配工具</strong><span>换一个关键词试试。</span></div>${unavailableSummary}</div><div class="tool-modal-actions"><span>已选择 <b data-tool-selected-count>${state.toolPickerSelection.size}</b> 项</span><div><button class="button soft" data-tool-close type="button">取消</button><button class="button primary" data-tool-confirm type="button">${icon("save")}确认选择</button></div></div></div></div>`;
   const backdrop = modalRoot.querySelector(".tool-picker-backdrop");
   const close = () => {
     backdrop?.classList.add("is-closing");
