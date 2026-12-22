@@ -589,13 +589,13 @@ class DynamicPost(HostView):
         grounding = await self.grounding_context()
         grounding_text = wrap_untrusted("\n".join(f"- {item}" for item in grounding) or "近期没有足够具体的活动素材", "public_activity_memory")
         if festival:
-            trigger = f"今天是{festival}，发一条过节的"
+            trigger = f"今天是{festival}，可以发点{festival}相关的"
         elif after_round:
-            trigger = "刚看完一轮视频，有想说的"
+            trigger = "这次是：刚看完一轮视频，有想说的"
         elif human_initiated:
-            trigger = "管理员刚刚手动要求发动态"
+            trigger = "这次是：管理员刚刚手动要求发动态"
         else:
-            trigger = "后台定时时刻到达"
+            trigger = "这次是：后台定时时刻到达"
         search_rounds = self._search_rounds()
         cover_ids = [item["id"] for item in ideas if item.get("pic")]
         image_lines = ["- none：不配图。多数动态不需要图"]
@@ -631,7 +631,7 @@ class DynamicPost(HostView):
 【你现在】{time_hint}，心情：{mood}（{str(mood_reason)[:120]}）。心情可以影响语气和日常内容。{perm_section}{history_section}
 【最近真实发生的】按原来的日期说，过去的事别说成今天：
 {grounding_text}
-{self._ideas_section(ideas, fresh)}这次是：{trigger}
+{self._ideas_section(ideas, fresh)}{trigger}
 
 {DYNAMIC_IDEA_SCHEMA_PROMPT if ideas else DYNAMIC_SCHEMA_PROMPT}"""
         call = self.models._generation_llm_call

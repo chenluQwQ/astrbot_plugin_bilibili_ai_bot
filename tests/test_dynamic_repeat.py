@@ -115,7 +115,7 @@ class FestivalTests(unittest.TestCase):
                                    "angle": "a", "summary": "b"})
         post = run(host, "春节")
         self.assertEqual(host.dynamic_log.entries()[-1]["festival"], "春节")
-        self.assertIn("今天是春节，发一条过节的", host.prompts[0])
+        self.assertIn("\n今天是春节，可以发点春节相关的\n", host.prompts[0])
         self.assertNotIn("某视频", host.prompts[0])
         self.assertEqual(len(host.pool.pending()), 1)
         self.assertEqual(post.festival_due(), "")
