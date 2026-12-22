@@ -734,9 +734,9 @@ UP主：{video_info.get('up_name') or video_info.get('owner_name', '未知')}
                     except VideoTimelineError as exc:
                         media_failure(video_info, "video_model", f"视频模型的记录格式不对: {exc}", self.config)
                         logger.warning(f"[BiliBot] 📹 视频模型记录格式校验不过{label}: {exc}（回复 {len(direct)} 字）")
-                        if not self._drop_bad_direct_format(provider_id, model, fmt):
-                            return None
-                        # auto 锁定的报文回了一大段不合格式的话：解锁，下一段换一种报文；这一段改用截帧。
+                        # auto 锁定的报文回了一大段不合格式的话：解锁，下一段换一种报文。
+                        # 不管哪种报文，这一段都改用截帧再看一次，不然整条视频只剩标题简介。
+                        self._drop_bad_direct_format(provider_id, model, fmt)
                 if self._video_vision_dead_reason(self._video_direct_key(provider_id, model, fmt)):
                     # 鉴权失败、模型不存在：换成截帧也是同一个模型，不再多调一次。
                     return None

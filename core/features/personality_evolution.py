@@ -339,6 +339,10 @@ class PersonalityEvolution(HostView):
         if not isinstance(verified, list) or len(verified) > 2:
             return active
         known = {item["candidate"]["phrase"] for item in references}
+        seen = {
+            item["candidate"]["phrase"]: bounded_list(item["candidate"].get("evidence"), count=2, limit=80)
+            for item in references
+        }
         additions = []
         for item in verified:
             if not isinstance(item, dict) or set(item) != MEME_RESULT_KEYS:
@@ -357,6 +361,7 @@ class PersonalityEvolution(HostView):
                     item.get("contexts"), count=3, limit=50
                 ),
                 "avoid": short(item.get("avoid"), 100),
+                "seen": seen.get(phrase, []),  # 在哪见到的原话，只给网页看，不进提示词
                 "learned_at": today,
                 "expires_at": (
                     datetime.now() + timedelta(days=expires_days)

@@ -5,7 +5,7 @@ desc: |
   让 AI 角色在 B站有自己的一天：睡醒排日程，刷视频（看画面也听声音）、写观后感，回评论和私信，发动态，夜里整理记忆。
   记得看过什么、和谁聊过什么，对不同的人有不同的好感度。QQ 里也能和它聊B站的事、叫它看视频。
   自带网页管理页：今天做了什么、记忆、配置都在里面。
-version: 2.3.6
+version: 2.3.7
 author: chenluQwQ,claude
 repo: https://github.com/chenluQwQ/astrbot_plugin_bilibili_ai_bot
 category: integration
