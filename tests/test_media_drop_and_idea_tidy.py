@@ -38,7 +38,20 @@ class ProviderOpenRouter(ProviderOpenAIOfficial):
 
 
 class ProviderOpenAIResponses(ProviderOpenAIOfficial):
-    pass
+    """只认 text 和 image_url，别的直接丢掉；附件报错时删掉所有带 image_url 键的部分再试。"""
+
+    def __init__(self, error=None):
+        super().__init__(error)
+        self.sent = []
+
+    def answer(self, prompt):
+        self.prompt = prompt
+        parts = [part for part in prompt if part.get("type") in ("text", "image_url")]
+        self.sent.append(parts)
+        if self.error is not None and any(part["type"] == "image_url" for part in parts):
+            parts = [part for part in parts if "image_url" not in part] or [{"type": "text", "text": "[图片]"}]
+            self.sent.append(parts)
+        return ANSWER
 
 
 class ProviderGoogleGenAI:
@@ -93,6 +106,22 @@ class MediaDropTests(unittest.IsolatedAsyncioTestCase):
         provider = ProviderOpenAIOfficial()
         self.assertEqual(await Vision(_Host(provider))._astrbot_multimodal_generate("p/vision", FRAME), ANSWER)
         self.assertEqual(list(provider.prompt), FRAME)
+
+    async def test_responses_channel_never_retries_with_only_the_title(self):
+        provider = ProviderOpenAIResponses(_BadRequest("invalid_attachment"))
+        await Vision(_Host(provider))._astrbot_multimodal_generate("p/vision", FRAME)
+        self.assertEqual(provider.sent[-1], [{"type": "text", "text": "[图片]"}])
+        self.assertNotIn("image_url", FRAME[1])
+
+    async def test_responses_channel_does_not_send_video_it_would_drop(self):
+        uri = "data:video/mp4;base64,AAAA"
+        for part in ({"type": "video_url", "video_url": {"url": uri}},
+                     {"type": "file", "file": {"filename": "a.mp4", "file_data": uri}}):
+            provider = ProviderOpenAIResponses()
+            result = await Vision(_Host(provider))._astrbot_multimodal_generate("p/vision", [part, FRAME[1]])
+            self.assertIsNone(result)
+            self.assertEqual(provider.sent, [])
+            self.assertEqual(get_call_diagnostic().get("rejection"), "unsupported")
 
     async def test_channels_that_only_take_a_list_still_get_one(self):
         for provider in (ProviderOpenAIResponses(), ProviderGoogleGenAI()):

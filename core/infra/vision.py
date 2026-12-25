@@ -57,15 +57,27 @@ _UNAVAILABLE_HINTS = (
 _TOO_LARGE_HINTS = ("too large", "payload", "413", "exceeds", "limit exceeded", "过长", "过大")
 
 
-def _drops_media_on_error(provider: object) -> bool:
-    """这个 AstrBot 通道报错时，会不会删掉图片、只用文字重试。
+def _is_responses_channel(provider: object) -> bool:
+    return any(cls.__name__ == "ProviderOpenAIResponses" for cls in type(provider).__mro__)
 
-    OpenAI 兼容通道收到「附件不对 / 不是多模态模型 / 图片没过审核」时会这么做，返回值看不出来，
-    模型只看到标题和简介就照着编。它只在消息内容是 list 时才删，换成 tuple 就照常把错误抛出来，
-    发给服务端的 JSON 一样。Responses 通道和各家原生通道只认 list，不能换。
+
+def _prompt_without_silent_drop(provider: object, content_parts: list):
+    """换一种传法，免得 AstrBot 删掉图片后模型只照着标题和简介编。
+
+    OpenAI 兼容通道收到「附件不对 / 不是多模态模型 / 图片没过审核」时，会删掉图片、只用文字重试，
+    返回值看不出来。它只在消息内容是 list 时才删，换成 tuple 就照常把错误抛出来，
+    发给服务端的 JSON 一样。
+
+    Responses 通道只认 list。它删图时删的是所有带 ``image_url`` 键的部分，所以给文字也带上这个键：
+    真删了图，标题和简介一起删掉，模型没有东西可编。这个键不会发给服务端。
     """
-    names = {cls.__name__ for cls in type(provider).__mro__}
-    return "ProviderOpenAIOfficial" in names and "ProviderOpenAIResponses" not in names
+    if not _has_media(content_parts):
+        return content_parts
+    if _is_responses_channel(provider):
+        return [{**part, "image_url": None} if part.get("type") == "text" else part for part in content_parts]
+    if any(cls.__name__ == "ProviderOpenAIOfficial" for cls in type(provider).__mro__):
+        return tuple(content_parts)
+    return content_parts
 
 
 def _image_mime(b64):
@@ -405,7 +417,10 @@ class Vision:
         """发送 ``data:video/*`` 前检查目标 AstrBot 通道能力，避免必然触发 ValueError。"""
         if not _has_video_data_uri(content_parts):
             return None
-        return _astrbot_provider_video_rejection(self._astrbot_provider(provider_id))
+        provider = self._astrbot_provider(provider_id)
+        if _is_responses_channel(provider) and any(part.get("type") not in ("text", "image_url") for part in content_parts):
+            return "AstrBot 的 Responses 通道不认这种视频报文，会丢掉视频、只发文字"
+        return _astrbot_provider_video_rejection(provider)
 
     async def _astrbot_multimodal_generate(self, provider_id, content_parts, max_tokens=250, system_prompt=""):
         """通过 AstrBot provider 进行多模态调用。``system_prompt``：看完直接写评论时带上人设。"""
@@ -429,9 +444,7 @@ class Vision:
             reason = self.circuit.skip_reason or "视觉模型正在熔断冷却"
             set_call_diagnostic(reason=reason, provider=safe_detail(provider_id, self.config, 100), stage="circuit")
             return None
-        prompt = content_parts
-        if _has_media(content_parts) and _drops_media_on_error(self._astrbot_provider(provider_id)):
-            prompt = tuple(content_parts)
+        prompt = _prompt_without_silent_drop(self._astrbot_provider(provider_id), content_parts)
         try:
             kwargs = {"chat_provider_id": provider_id, "prompt": prompt, "max_tokens": max_tokens}
             if system_prompt:
