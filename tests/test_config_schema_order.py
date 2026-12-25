@@ -62,10 +62,10 @@ class ConfigSchemaOrderTests(unittest.TestCase):
             "BILI_SHARE_PARSE_LLM_TRIGGER_ENABLED",
             "BILI_SHARE_PENDING_MAX_AGE",
             "BILI_SHARE_PARSE_SEND_VIDEO",
+            "BILI_SHARE_PARSE_VIDEO_MAX_HEIGHT",
             "BILI_SHARE_PARSE_SEGMENT_SECONDS",
             "BILI_SHARE_PARSE_MAX_SEGMENTS",
             "BILI_SHARE_PARSE_MAX_VIDEO_MB",
-            "BILI_SHARE_PARSE_VIDEO_MAX_HEIGHT",
             "BILI_SHARE_PARSE_COOLDOWN",
             "BILI_SHARE_PARSE_AUTO_WATCH",
         ])

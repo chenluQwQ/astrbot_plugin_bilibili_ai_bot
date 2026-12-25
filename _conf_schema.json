@@ -1804,6 +1804,22 @@
       "ENABLE_BILI_SHARE_PARSE": true
     }
   },
+  "BILI_SHARE_PARSE_VIDEO_MAX_HEIGHT": {
+    "description": "【分享解析】发到 QQ 的视频清晰度",
+    "type": "int",
+    "default": 720,
+    "options": [
+      360,
+      480,
+      720,
+      1080
+    ],
+    "hint": "视频没有这么高就用它最高的一档。越高文件越大、发得越慢；在 QQ 里让 Bot 看的视频也按这个下载。",
+    "condition": {
+      "ENABLE_BILI_SHARE_PARSE": true,
+      "BILI_SHARE_PARSE_SEND_VIDEO": true
+    }
+  },
   "BILI_SHARE_PARSE_SEGMENT_SECONDS": {
     "description": "【分享解析】每段视频多少秒",
     "type": "int",
@@ -1829,16 +1845,6 @@
     "type": "int",
     "default": 80,
     "hint": "超过就切段。QQ 适配器可能还有自己的上传大小限制。",
-    "condition": {
-      "ENABLE_BILI_SHARE_PARSE": true,
-      "BILI_SHARE_PARSE_SEND_VIDEO": true
-    }
-  },
-  "BILI_SHARE_PARSE_VIDEO_MAX_HEIGHT": {
-    "description": "【分享解析】下载的最高清晰度",
-    "type": "int",
-    "default": 720,
-    "hint": "例如 360p、480p、720p，默认 720p。实际清晰度取决于B站提供的格式。",
     "condition": {
       "ENABLE_BILI_SHARE_PARSE": true,
       "BILI_SHARE_PARSE_SEND_VIDEO": true

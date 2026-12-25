@@ -105,7 +105,8 @@ class ShareDelivery(HostView):
         skipped = False
         try:
             max_height = max(144, int(self.settings.get("BILI_SHARE_PARSE_VIDEO_MAX_HEIGHT")))
-            video_path = await self.video_files._download_video(bvid, max_height=max_height, duration=duration)
+            video_path = await self.video_files._download_video(
+                bvid, max_height=max_height, duration=duration, prefer_high=True)
             if not video_path:
                 yield event.plain_result(f"⚠️ 原视频下载失败，先看链接吧： https://www.bilibili.com/video/{bvid}")
                 return

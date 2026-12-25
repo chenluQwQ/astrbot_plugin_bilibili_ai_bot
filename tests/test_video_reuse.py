@@ -23,6 +23,8 @@ class Probe(VideoParts):
     async def _run_process(self, *args, **kwargs):
         if "-J" in args:
             return 1, "", "probe unavailable"
+        self.sorts = getattr(self, "sorts", [])
+        self.sorts.append(args[args.index("--format-sort") + 1] if "--format-sort" in args else "")
         folder = Path(args[args.index("-o") + 1]).parent
         self.downloads += 1
         await asyncio.sleep(0.01)
@@ -63,6 +65,37 @@ class VideoReuseTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(set(paths)), 3)
         os.remove(paths[0])
         self.assertTrue(all(os.path.isfile(path) for path in paths[1:]))
+
+    async def test_sharp_copy_is_kept_apart_and_also_serves_watching(self):
+        probe = Probe()
+        download = probe.video_files._download_video
+        await download(BV)
+        await download(BV, 720, prefer_high=True)  # 平时看的那份不够清楚，要重下
+        self.assertEqual(probe.sorts, ["", "res:720"])
+        await download(BV, 720, prefer_high=True)
+        await download(BV)
+        self.assertEqual(probe.downloads, 2)
+        await download(BV, 1080, prefer_high=True)
+        self.assertEqual(probe.downloads, 3)
+
+    async def test_sharp_copy_first_then_watching_downloads_once(self):
+        probe = Probe()
+        await probe.video_files._download_video(BV, 720, prefer_high=True)
+        await probe.video_files._download_video(BV)
+        self.assertEqual(probe.downloads, 1)
+
+    async def test_360p_shares_the_everyday_copy(self):
+        probe = Probe()
+        await probe.video_files._download_video(BV)
+        await probe.video_files._download_video(BV, 360, prefer_high=True)
+        self.assertEqual(probe.sorts, [""])
+
+    async def test_sharp_download_falls_back_to_the_everyday_formats(self):
+        files = Probe().video_files
+        formats, sort_args = files._download_plan(720, True)
+        self.assertEqual(formats[1:], files._format_fallbacks(720))
+        self.assertEqual(sort_args, ["--format-sort", "res:720"])
+        self.assertEqual(files._download_plan(720, False), (files._format_fallbacks(720), []))
 
     async def test_output_dir_gets_its_own_copy(self):
         probe = Probe()

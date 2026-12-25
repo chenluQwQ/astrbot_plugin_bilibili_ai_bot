@@ -487,7 +487,10 @@ UP主：{video_info.get('up_name') or video_info.get('owner_name', '未知')}
         if dead_reason:
             media_failure(video_info, "vision_config", f"视觉模型此前已判定不可用，跳过整段分析: {dead_reason}", self.config)
             return None
-        video_path = await self.video_files._download_video(bvid, duration=video_info.get("duration"))
+        # 在 QQ 里叫看的，多半接着就要发出来：直接按发送的清晰度下，看完再发不用重下
+        share_height = video_info.get("_share_height")
+        quality = {"max_height": share_height, "prefer_high": True} if share_height else {}
+        video_path = await self.video_files._download_video(bvid, duration=video_info.get("duration"), **quality)
         if not video_path:
             media_failure(video_info, "download", get_call_diagnostic().get("reason") or "未取得视频文件", self.config)
             return None
