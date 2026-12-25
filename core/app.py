@@ -153,7 +153,7 @@ class BotApp(HostView):
         return self.environment._get_environment_status()
 
     def cleanup_temp_files(self):
-        return self.cache_files._cleanup_temp_files()
+        return self.cache_files._purge_cache("normal")
 
     async def bili_nav(self):
         return await self.bili_http._http_get(BILI_NAV_URL)

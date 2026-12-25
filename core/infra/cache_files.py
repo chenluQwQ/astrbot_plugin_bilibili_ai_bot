@@ -18,6 +18,40 @@ try:
 except ImportError:  # 兼容最小化测试配置与旧版配置模块
     WEB_SEARCH_CACHE_FILE = os.path.join(DATA_DIR, "web_search_cache.json")
 
+# 下载好的原视频留在临时视频目录的这个子目录里（存取在 ``video_files.py``）：刚看完又要发到 QQ 的，
+# 不用再下一遍。过了一天就删，总大小超了从最早的删起。
+KEPT_VIDEO_DIR = "kept"
+KEPT_VIDEO_SECONDS = 86400
+KEPT_VIDEO_MAX_BYTES = 1024 * 1024 * 1024
+# 下完整了才改成这个开头，下到一半的残留不会被当成能用的。
+KEPT_VIDEO_PREFIX = "done_"
+
+
+def drop_old_kept_videos(temp_dir, *, leftovers=False):
+    """删掉过期的；剩下的从新到旧累计，超出总大小的也删。``leftovers``：没下完的残留也删（没有下载在跑时才能用）。"""
+    files, doomed = [], []
+    try:
+        with os.scandir(os.path.join(temp_dir, KEPT_VIDEO_DIR)) as entries:
+            for entry in entries:
+                if entry.name.startswith(KEPT_VIDEO_PREFIX):
+                    stat = entry.stat()
+                    files.append((stat.st_mtime, stat.st_size, entry.path))
+                elif leftovers:
+                    doomed.append(entry.path)
+    except OSError:
+        return
+    total = 0
+    cutoff = time.time() - KEPT_VIDEO_SECONDS
+    for mtime, size, path in sorted(files, reverse=True):
+        total += size
+        if mtime < cutoff or total > KEPT_VIDEO_MAX_BYTES:
+            doomed.append(path)
+    for path in doomed:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
 
 class CacheFiles(HostView):
     HOST_API = frozenset({"json_store"})
@@ -45,8 +79,10 @@ class CacheFiles(HostView):
             "protected": ["B站 Cookie 与扫码登录状态", "记忆与用户画像", "好感度", "日程和运行数据库"],
         }
 
-    def _purge_cache(self, mode="normal"):
-        """Clear derived media/search caches only; never touch credentials or memories."""
+    def _purge_cache(self, mode="normal", *, keep_videos=False):
+        """Clear derived media/search caches only; never touch credentials or memories.
+
+        ``keep_videos``：留着一天内下载好的原视频（插件启停时用）；手动清理时一起清掉。"""
         before = self._cache_stats()
         deleted_files = 0
         released_bytes = 0
@@ -56,6 +92,9 @@ class CacheFiles(HostView):
                 continue
             for name in os.listdir(temp_dir):
                 fp = os.path.join(temp_dir, name)
+                if keep_videos and temp_dir == TEMP_VIDEO_DIR and name == KEPT_VIDEO_DIR:
+                    drop_old_kept_videos(temp_dir, leftovers=True)
+                    continue
                 try:
                     if temp_dir == TEMP_VIDEO_DIR and name.startswith(("share_send_", "inspection_")) and os.path.getmtime(fp) > share_cutoff:
                         continue
@@ -108,4 +147,9 @@ class CacheFiles(HostView):
         return result
 
     def _cleanup_temp_files(self):
-        return self._purge_cache("normal")
+        """插件启停时的清理。"""
+        return self._purge_cache("normal", keep_videos=True)
+
+    def _drop_old_videos(self):
+        """每晚清一次过期的视频：白天有下载时会顺手清，没有下载的日子靠这里。"""
+        drop_old_kept_videos(TEMP_VIDEO_DIR)

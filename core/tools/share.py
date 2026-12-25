@@ -14,8 +14,9 @@ def build(kit):
     class ParseBiliShareTool(FunctionTool[AstrAgentContext]):
         name: str = "bili_parse_video"
         description: str = (
-            "Parse a Bilibili video link, short link, or BV ID and directly send the parse card "
-            "and optional original video to the current chat. Use when the user explicitly asks "
+            "Parse a Bilibili video link, short link, or BV ID and directly send it to the current "
+            "chat: parse card plus original video in groups, just the original video in private "
+            "chats. Use when the user explicitly asks "
             "to parse or send a Bilibili video. Do not call it merely because a quoted message "
             "contains a Bilibili link; the user's current message must show parse intent."
         )
@@ -43,7 +44,7 @@ def build(kit):
             event_text = app.collect_share_text(event, include_reply=True)
             target = f"{target}\n{event_text}" if target else event_text
 
-            sent_count = 0
+            # 出错都会发一条说明（show_errors）；一条都没经过这里，是视频已经由 OneBot 直接发出去了。
             async for result in app.handle_share(
                 event,
                 text_override=target,
@@ -51,9 +52,6 @@ def build(kit):
                 show_errors=True,
             ):
                 await event.send(result)
-                sent_count += 1
-            if not sent_count:
-                return "没有识别到可解析的B站视频，请让用户提供完整链接或BV号。"
-            return "解析结果已直接发送到当前聊天；不要重复输出解析卡或视频链接。"
+            return "已直接发到当前聊天（视频，或者没发成的原因）；不要重复输出视频信息或链接。"
 
     return ParseBiliShareTool,

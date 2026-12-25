@@ -283,6 +283,7 @@ class Runner(HostView):
         except Exception as e:
             logger.error(f"[BiliBot] 日终清算异常: {e}", exc_info=True)
         await self.word_lookup.run_safe()
+        self.cache_files._drop_old_videos()
 
     _PROVIDER_READY_TIMEOUT = 15.0
     _PROVIDER_READY_POLL_INTERVAL = 0.5

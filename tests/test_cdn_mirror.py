@@ -61,7 +61,7 @@ class CdnMirrorTest(unittest.TestCase):
     def run_download(self, probe, reachable, folder):
         with patch("core.infra.video_files.TEMP_VIDEO_DIR", folder), \
                 patch("core.infra.video_files._reachable_host", fake_reachable(reachable)):
-            return asyncio.run(probe.video_files._download_video("BV1TEST12345"))
+            return asyncio.run(probe.video_files._fetch_video("BV1TEST12345"))
 
     def test_direct_success_never_probes(self):
         with tempfile.TemporaryDirectory() as folder:
