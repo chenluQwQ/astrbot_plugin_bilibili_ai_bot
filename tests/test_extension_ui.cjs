@@ -170,3 +170,44 @@ test('every kind of activity has its own color in the stylesheet', () => {
   for (const kind of new Set(kinds.split(' '))) assert.ok(css.includes(`.tone-${kind} { --c:`), kind);
   assert.equal(vm.runInContext('toneOf("没见过的")', context), 'tone-proactive');
 });
+
+test('the day strip draws the sleeping hours, past and coming events, and escapes labels', () => {
+  const { context, api } = loadUI();
+  const render = (mini) => vm.runInContext(`renderDayBand(state.todayEvents, ${mini})`, context);
+  api.state.persona = { sleep_start: 23, sleep_end: 7 };
+  api.state.todayEvents = [
+    { time: '09:20', label: '<b>追番</b>', kind: 'bangumi', triggered: true },
+    { time: '20:15', start_time: '19:30', end_time: '21:00', label: '刷视频', kind: 'proactive', triggered: true },
+    { time: '不是时间', label: '坏的', kind: 'dynamic' },
+  ];
+  const html = render(false);
+  // 跨过半夜的睡觉分成两段：0 点到 7 点、23 点到 24 点
+  assert.match(html, /day-sleep" style="left:0\.00%;width:29\.17%"/);
+  assert.match(html, /day-sleep" style="left:95\.83%;width:4\.17%"/);
+  assert.match(html, /tone-bangumi is-done/);
+  assert.match(html, /is-window" style="left:81\.25%;width:6\.25%"/);
+  assert.match(html, /&lt;b&gt;追番/);
+  assert.doesNotMatch(html, /<b>追番|坏的|is-dense/);
+  assert.match(render(true), /class="day is-mini" data-page="autonomy"/);
+  // 没读到作息、没有日程时也画得出来
+  api.state.persona = {};
+  api.state.todayEvents = [];
+  assert.doesNotMatch(render(false), /day-sleep|day-mark|NaN/);
+  api.state.todayEvents = Array.from({ length: 12 }, (_, i) => ({ time: `${8 + i}:00`.padStart(5, '0'), kind: 'dynamic_watch' }));
+  assert.match(render(false), /is-dense/);
+});
+
+test('the sidebar status says why the bot is not doing anything', () => {
+  const { context, api } = loadUI();
+  const status = () => vm.runInContext('botStatus().join()', context);
+  api.state.account = { logged_in: true };
+  api.state.stats = { running: false };
+  assert.equal(status(), '没在运行,false');
+  api.state.stats = { running: true };
+  api.state.persona = { sleeping: true };
+  assert.equal(status(), '睡着了,true');
+  api.state.persona = {};
+  assert.equal(status(), '醒着,true');
+  api.state.account = {};
+  assert.equal(status(), '没登录,false');
+});
