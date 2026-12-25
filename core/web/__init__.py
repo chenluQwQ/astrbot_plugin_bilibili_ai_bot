@@ -27,7 +27,7 @@ from .schedule import (
     handle_schedule_regenerate,
 )
 from .status import handle_get_persona_state, handle_get_stats, handle_security_stats
-from .memes import handle_get_memes
+from .memes import handle_delete_meme, handle_get_memes
 from .today import handle_delete_comment, handle_delete_dynamic, handle_get_today
 from .tools_page import handle_available_tools
 
@@ -72,6 +72,7 @@ def register_webui(plugin_instance: Any, context: Context):
         ("cache/stats", "GET", handle_cache_stats, "BiliBot cache usage"),
         ("cache/purge", "POST", handle_cache_purge, "Purge BiliBot disposable cache"),
         ("memes", "GET", handle_get_memes, "Memes BiliBot has learned"),
+        ("memes/delete", "POST", handle_delete_meme, "Delete one learned meme"),
         ("profiles", "GET", handle_get_profiles, "BiliBot relationship profiles"),
         ("schedule/today", "GET", handle_get_schedule, "BiliBot daily schedule"),
         ("schedule/stats", "GET", handle_get_schedule_stats, "BiliBot scheduler statistics"),

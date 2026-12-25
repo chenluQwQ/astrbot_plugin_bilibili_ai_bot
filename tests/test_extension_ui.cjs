@@ -100,6 +100,7 @@ test('an action finishing after leaving cannot start another extension page load
 test('learned memes and waiting words are shown, escaped, and say why nothing is learned', () => {
   const { context, api } = loadUI();
   const render = () => vm.runInContext('renderMemes()', context);
+  api.state.config = { ENABLE_MEME_LEARNING: true };
   api.state.memes = { blocked: '', last_run: '2026-12-20 03:00', keep_days: 60, pending: [{ word: '<i>生词</i>', seen: '"原话"' }], memes: [
     { word: '<b>梗</b>', meaning: '意思', origin: '出处', seen: '原话', learned_at: '2026-12-20', last_seen: '2026-12-21' },
   ] };
@@ -108,8 +109,16 @@ test('learned memes and waiting words are shown, escaped, and say why nothing is
   assert.match(html, /&lt;b&gt;梗/);
   assert.doesNotMatch(html, /<b>梗|<i>生词/);
   assert.match(html, /今晚要查/);
+  api.state.config = {};
   api.state.memes = { blocked: '学梗没开', memes: [] };
-  assert.match(render(), /学梗没开/);
-  api.state.memes = {};
-  assert.match(render(), /还没学到/);
+  assert.match(render(), /没开/);
+  assert.match(render(), /还没学会哪个/);
+  api.state.draft = { ENABLE_MEME_LEARNING: true };
+  api.state.dirtyKeys = new Set(['ENABLE_MEME_LEARNING']);
+  assert.match(render(), /保存后开始学/);
+  api.state.dirtyKeys = new Set();
+  api.state.memes = { blocked: '联网搜索没配好', memes: [] };
+  assert.match(render(), /data-action="open-web-search"/);
+  api.state.memes = { error: '<i>x</i>' };
+  assert.match(render(), /读取失败：&lt;i&gt;x/);
 });

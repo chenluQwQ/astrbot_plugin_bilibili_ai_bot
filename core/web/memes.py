@@ -1,9 +1,10 @@
-"""「记忆与关系」页的「学会的梗」：只读，数据在生词本里（``domain/word_book.py``）。"""
+"""「学会的梗」页：数据在生词本里（``domain/word_book.py``），能删学错的。"""
 from __future__ import annotations
 
 from typing import Any
 
 from astrbot.api import logger
+from astrbot.api.web import request
 from ..app import app_of
 from ..domain.word_book import KEEP_DAYS
 from ..infra.search import web_search_ready
@@ -47,4 +48,19 @@ async def handle_get_memes(plugin: Any):
         })
     except Exception as exc:
         logger.exception(f"[BiliBot WebUI] memes failed: {exc}")
+        return _failure(str(exc), 500)
+
+
+async def handle_delete_meme(plugin: Any):
+    """删掉学错的梗，或者今晚不用查的词。"""
+    try:
+        body = await request.json(default={})
+        word = str((body or {}).get("word") or "").strip()
+        if not word:
+            return _failure("没说要删哪个词")
+        if not app_of(plugin).word_book.forget(word):
+            return _failure("没有这个词，可能已经删了", 404)
+        return _response({"word": word}, "删掉了")
+    except Exception as exc:
+        logger.exception(f"[BiliBot WebUI] meme delete failed: {exc}")
         return _failure(str(exc), 500)
