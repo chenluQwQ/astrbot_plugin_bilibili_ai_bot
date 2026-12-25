@@ -106,7 +106,7 @@ class WeeklySummaryTests(unittest.TestCase):
         from PIL import Image
 
         with Image.open(path) as image:
-            self.assertEqual(image.width, 1200)
+            self.assertEqual(image.width, 1080)
             self.assertLess(image.height, 4000)
 
     def test_daily_render_uses_daily_filename(self):
@@ -118,7 +118,33 @@ class WeeklySummaryTests(unittest.TestCase):
         from PIL import Image
 
         with Image.open(path) as image:
-            self.assertEqual(image.size, (1200, 900))
+            self.assertEqual(image.width, 1080)
+            self.assertLess(image.height, 1000)
+
+    def test_lines_do_not_start_with_punctuation_or_split_words(self):
+        if not self.bot.summary_image._find_weekly_font():
+            self.skipTest("系统未安装可渲染中文的字体")
+        from PIL import Image, ImageDraw
+
+        image = self.bot.summary_image
+        draw, font = ImageDraw.Draw(Image.new("RGB", (8, 8))), image._load_weekly_font(34)
+        text = "他说「GPU-accelerated」是显卡加速的意思，我查了一遍才敢回，结果他早就知道了。《潮汐》也看了，挺好看的。" * 3
+        for width in range(300, 700, 34):
+            lines = image._wrap_weekly_text(draw, text, font, width)
+            self.assertEqual("".join(lines).replace(" ", ""), text.replace(" ", ""))
+            self.assertFalse([line for line in lines if line[0] in "，。」》" or line[-1] in "「《"], (width, lines))
+            self.assertEqual(sum("GPU-accelerated" in line for line in lines), 3)
+
+    def test_diary_sentence_with_a_middle_dot_is_not_taken_for_stats(self):
+        text = "看了一个视频，讲《海·风》的，动态也发了一条。"
+        self.assertEqual(self.bot.summary_image._parse_weekly_sections(text), ("", [("本周摘要", text)]))
+
+    def test_kaomoji_survives_and_missing_glyphs_are_dropped(self):
+        image = self.bot.summary_image
+        self.assertEqual(image._clean_weekly_render_text("好耶(´▽`)，用 `ls` **看看**"), "好耶(´▽`)，用 ls 看看")
+        if not image._find_weekly_font():
+            self.skipTest("系统未安装可渲染中文的字体")
+        self.assertEqual(image._drop_missing_glyphs("好\ue123耶", image._load_weekly_font(34)), "好耶")
 
     def test_prompt_requires_selection_instead_of_recounting(self):
         module = self.module

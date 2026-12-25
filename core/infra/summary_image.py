@@ -1,4 +1,7 @@
-"""把总结文字画成图片：找字体、排版、渲染。不管内容也不管发到哪。"""
+"""把总结文字画成图片：找字体、排版、渲染。不管内容也不管发到哪。
+
+画成本子上的一页：日报顶上是当天的日历头，周报顶上是这几天的日期，正文写在横线上。周一到周日各有一个颜色。
+"""
 from __future__ import annotations
 
 import os
@@ -10,6 +13,21 @@ from astrbot.api import logger
 
 from ..config import TEMP_IMAGE_DIR
 from .host_view import HostView
+
+# 周一到周日：底色、深色
+DAY_COLORS = (
+    ("#fbdbe5", "#bf4f78"), ("#fde1d0", "#bd653c"), ("#fbedbd", "#92731a"), ("#e0edca", "#5c7b2b"),
+    ("#ccebe7", "#2b7976"), ("#d3e3f9", "#3a66ab"), ("#e5dcf7", "#7052b0"),
+)
+DAY_NAMES = "一二三四五六日"
+WEEK_COLORS = ("#f4e6ee", "#bf4f78")
+INK, SOFT_INK, RULE, PAPER = "#352d33", "#857a81", "#ebe4e8", "#fffefe"
+
+# 不放在行首的标点（宁可挤出去一格）、不留在行尾的标点
+_NO_LINE_START = set("，。、；：？！…—～·）》」』】〕”’,.;:?!)]}%")
+_NO_LINE_END = set("（《「『【〔“‘([{")
+_WORDS = re.compile(r"[A-Za-z0-9][A-Za-z0-9.'%+-]*|.")
+_STAT = re.compile(r"^([^\d·]{1,6})(\d+)([^\d·]{1,3})$")
 
 
 class SummaryImage(HostView):
@@ -154,7 +172,7 @@ class SummaryImage(HostView):
         """去掉字体画不出来的 emoji 和 LLM 夹带的 markdown 记号。"""
         s = cls._WEEKLY_EMOJI_RE.sub("", text or "")
         s = re.sub(r"\*{1,3}([^*\n]+)\*{1,3}", r"\1", s)  # **加粗** → 加粗
-        s = s.replace("**", "").replace("`", "")
+        s = re.sub(r"`([\w./ -]+)`", r"\1", s.replace("**", ""))  # 单个反引号多半是颜文字的一部分，留着
         return re.sub(r"[ \t]{2,}", " ", s).strip()
 
     @staticmethod
@@ -164,34 +182,45 @@ class SummaryImage(HostView):
         box = draw.textbbox((0, 0), text, font=font)
         return box[2] - box[0]
 
-    def _wrap_weekly_text(self, draw, text, font, max_width):
+    def _wrap_weekly_text(self, draw, text, font, max_width, indent=0):
+        """按宽度折行，返回一行行文字。英文和数字不从中间断开，标点不放行首；``indent`` 是第一行少掉的宽度。"""
         lines = []
         for raw_line in str(text or "").splitlines():
             line = raw_line.strip()
             if not line:
                 lines.append("")
                 continue
-            buf = ""
-            for ch in line:
-                trial = buf + ch
-                if buf and self._text_width(draw, trial, font) > max_width:
-                    lines.append(buf)
-                    buf = ch
-                else:
-                    buf = trial
+            room, buf = max_width - indent, ""
+            for word in _WORDS.findall(line):
+                if self._text_width(draw, buf + word, font) <= room or (buf and word in _NO_LINE_START and buf[-1] not in _NO_LINE_START):
+                    buf += word
+                    continue
+                if buf:
+                    carry = ""
+                    while len(buf) > 1 and buf[-1] in _NO_LINE_END:
+                        buf, carry = buf[:-1], buf[-1] + carry
+                    lines.append(buf.rstrip())
+                    room, buf = max_width, carry
+                for ch in word:  # 比一整行还长的词只能断开
+                    if buf and self._text_width(draw, buf + ch, font) > room:
+                        lines.append(buf)
+                        room, buf = max_width, ""
+                    buf += ch
+                buf = buf.lstrip()
             if buf:
                 lines.append(buf)
         return lines
 
-    def _truncate_weekly_line(self, draw, text, font, max_width):
-        """把单行文字安全截到指定像素宽度，避免统计条溢出卡片。"""
-        value = str(text or "").strip()
-        if self._text_width(draw, value, font) <= max_width:
-            return value
-        suffix = "…"
-        while value and self._text_width(draw, value + suffix, font) > max_width:
-            value = value[:-1]
-        return value.rstrip() + suffix
+    @staticmethod
+    def _drop_missing_glyphs(text, font):
+        """字体里没有的字会画成方框，不如不画。"""
+        blank = font.getmask("\U0010ffff")
+        blank = (blank.size, bytes(blank))
+        missing = {
+            ch for ch in set(text)
+            if not ch.isspace() and (mask := font.getmask(ch)) and (mask.size, bytes(mask)) == blank
+        }
+        return "".join(ch for ch in text if ch not in missing) if missing else text
 
     def _parse_weekly_sections(self, summary):
         sections = []
@@ -222,7 +251,7 @@ class SummaryImage(HostView):
                 current_title = bare or clean or line
                 current_lines = []
                 continue
-            if not stats_line and ("视频" in line or "番剧" in line or "互动" in line or "动态" in line) and "·" in line:
+            if not stats_line and all(_STAT.match(part.strip()) for part in line.split("·")):
                 stats_line = line
                 continue
             current_lines.append(line)
@@ -230,124 +259,125 @@ class SummaryImage(HostView):
             sections.append((current_title, "\n".join(current_lines).strip()))
         return stats_line, sections[:6]
 
-    @staticmethod
-    def _rounded_rect(draw, xy, radius, fill, outline=None, width=1):
-        draw.rounded_rectangle(xy, radius=radius, fill=fill, outline=outline, width=width)
+    def _report_rows(self, draw, sections, font, max_width):
+        """正文拆成一行行：(文字, 左边空出多少, 是不是小标题)。只有一整篇的是日记，每段开头空两格；分栏的每栏最多 7 行。"""
+        rows = []
+        single = len(sections) == 1
+        for title, body in sections:
+            body = self._drop_missing_glyphs(self._clean_weekly_render_text(body), font)
+            if not single:
+                if rows:
+                    rows.append(("", 0, False))
+                rows.append((self._clean_weekly_render_text(title) or "小记", 0, True))
+            block = []
+            for paragraph in filter(None, map(str.strip, body.splitlines())):
+                # 信的抬头、落款不空格
+                plain = not single or paragraph.startswith("—") or (len(paragraph) <= 14 and paragraph[-1] in "：:")
+                indent = 0 if plain else self._text_width(draw, "空空", font)
+                lines = self._wrap_weekly_text(draw, paragraph, font, max_width, indent)
+                block += [(line, indent if index == 0 else 0, False) for index, line in enumerate(lines)]
+            limit = 54 if single else 7
+            if len(block) > limit:
+                text, indent, _ = block[limit - 1]
+                block = block[:limit - 1] + [(text[:-1].rstrip("，。、；：") + "…", indent, False)]
+            rows += block or [("这里没写什么。", 0, False)]
+        return rows
 
-    def _render_weekly_summary_image(self, summary, report_kind="weekly", date_text=None):
-        """把日/周总结渲染成固定模板 PNG。失败时返回 None，不影响文本投递。"""
+    def _draw_report_head(self, draw, left, right, top, is_daily, day, date_text, accent):
+        """日报是日历头，周报是起止日期加这几天；返回头部画到哪。"""
+        if is_daily:
+            number = str(day.day)
+            big = self._load_weekly_font(168, bold=True)
+            box = draw.textbbox((0, 0), number, font=big)
+            draw.text((left - box[0], top - box[1]), number, fill=accent, font=big)
+            x, bottom = left + box[2] - box[0] + 34, top + box[3] - box[1]
+            label = self._load_weekly_font(40, bold=True)
+            draw.text((x, bottom - 110), f"{day.month}月", fill=INK, font=label)
+            draw.text((x, bottom - 52), f"星期{DAY_NAMES[day.weekday()]}", fill=SOFT_INK, font=self._load_weekly_font(40))
+            cell, gap = 28, 8
+            x = right - cell * 7 - gap * 6
+            for index, (pale, deep) in enumerate(DAY_COLORS):
+                today = index == day.weekday()
+                draw.rectangle((x, bottom - (cell * 2 if today else cell), x + cell, bottom), fill=deep if today else pale)
+                x += cell + gap
+            return bottom
+        big = self._load_weekly_font(92, bold=True)
+        text = date_text.replace(" ~ ", " – ")
+        box = draw.textbbox((0, 0), text, font=big)
+        draw.text((left - box[0], top - box[1]), text, fill=accent, font=big)
+        y = top + box[3] - box[1] + 44
+        cell = (right - left) / 8  # 七天前到今天，头尾都算
+        font = self._load_weekly_font(28, bold=True)
+        for index in range(8):
+            date = day - timedelta(days=7 - index)
+            pale, deep = DAY_COLORS[date.weekday()]
+            x = left + cell * index
+            draw.rectangle((round(x), y, round(x + cell) - 1, y + 60), fill=pale)
+            draw.text((x + cell / 2, y + 30), f"{DAY_NAMES[date.weekday()]} {date.day}", fill=deep, font=font, anchor="mm")
+        return y + 60
+
+    def _draw_report_stats(self, draw, left, right, top, stats, accent):
+        """数据版的几个总数：数字大，单位小；返回画到哪。"""
+        number_font, label_font = self._load_weekly_font(64, bold=True), self._load_weekly_font(28)
+        widths = [
+            max(self._text_width(draw, number, number_font) + 8 + self._text_width(draw, unit, label_font), self._text_width(draw, name, label_font))
+            for name, number, unit in stats
+        ]
+        gap = min(120, (right - left - sum(widths)) / max(1, len(stats) - 1))
+        x = left
+        for (name, number, unit), cell in zip(stats, widths):
+            draw.text((x, top + 64), number, fill=accent, font=number_font, anchor="ls")
+            draw.text((x + self._text_width(draw, number, number_font) + 8, top + 64), unit, fill=SOFT_INK, font=label_font, anchor="ls")
+            draw.text((x, top + 108), name, fill=INK, font=label_font, anchor="ls")
+            x += cell + gap
+        return top + 116
+
+    def _render_weekly_summary_image(self, summary, report_kind="weekly", date_text=None, day=None):
+        """把日/周总结画成一页 PNG。失败时返回 None，不影响文本投递。``day`` 是日报说的那一天。"""
         try:
-            from PIL import Image, ImageDraw, ImageFilter
+            from PIL import Image, ImageDraw
         except Exception as e:
             logger.warning(f"[BiliBot] 周总结图片渲染不可用（缺少Pillow）: {e}")
             return None
         try:
             os.makedirs(TEMP_IMAGE_DIR, exist_ok=True)
-            width = 1200
-            margin = 72
-            line_h = 38
-            # 最多六个栏目时，8行/栏可保证全部卡片落在单张图内；异常长内容在栏内明确省略。
-            max_body_lines = 8
-
-            title_font = self._load_weekly_font(56, bold=True)
-            sub_font = self._load_weekly_font(26)
-            stat_font = self._load_weekly_font(28, bold=True)
-            card_title_font = self._load_weekly_font(32, bold=True)
-            body_font = self._load_weekly_font(28)
-            small_font = self._load_weekly_font(22)
+            width, edge, pad, line_h = 1080, 36, 76, 64
+            left, right = edge + pad, width - edge - pad
+            body_font, title_font = self._load_weekly_font(34), self._load_weekly_font(36, bold=True)
 
             is_daily = str(report_kind).lower() == "daily"
-            week_start = (datetime.now() - timedelta(days=7)).strftime("%m.%d")
-            week_end = datetime.now().strftime("%m.%d")
+            day = day or datetime.now()
+            date_text = date_text or f"{(day - timedelta(days=7)).strftime('%m.%d')} ~ {day.strftime('%m.%d')}"
+            back, accent = DAY_COLORS[day.weekday()] if is_daily else WEEK_COLORS
             stats_line, sections = self._parse_weekly_sections(summary)
-            # 日记版是一整篇、没有栏目，放进一张卡片，不按栏目截成 8 行。
-            if len(sections) == 1:
-                max_body_lines = 40
-            stats_line = self._clean_weekly_render_text(stats_line) or (
-                "今天的B站生活记录" if is_daily else "这一周的B站生活记录"
-            )
+            stats = [match.groups() for part in stats_line.split("·") if (match := _STAT.match(part.strip()))]
 
-            # 先量后画：用临时画布把每张卡片的行数算出来，画布高度按内容伸缩
-            meas = ImageDraw.Draw(Image.new("RGB", (width, 8)))
-            max_text_w = width - margin * 2 - 70
-            cards = []
-            for title, body in sections:
-                title = self._clean_weekly_render_text(title) or "小记"
-                if title == "本周摘要":
-                    title = "今日小记" if is_daily else "这周"
-                body = self._clean_weekly_render_text(body) or "这块内容有点安静。"
-                wrapped = self._wrap_weekly_text(meas, body, body_font, max_text_w)
-                if len(wrapped) > max_body_lines:
-                    wrapped = wrapped[:max_body_lines]
-                    last_line = wrapped[-1].rstrip()
-                    wrapped[-1] = (last_line[:-1].rstrip() if len(last_line) > 1 else last_line) + "…"
-                card_h = 86 + max(1, len(wrapped)) * line_h + 32
-                cards.append((title, wrapped, card_h))
+            # 先量后画：头部画在临时画布上量高度，正文按行数算，纸的长短跟着内容走
+            measure = ImageDraw.Draw(Image.new("RGB", (width, 640)))
+            rows = self._report_rows(measure, sections, body_font, right - left)
+            top = edge + 72
 
-            header_h = 342          # 大标题 + 日期 + 统计条
-            footer_h = 116
-            content_h = sum(h for _, _, h in cards) + 24 * max(len(cards) - 1, 0)
-            minimum_height = 900 if is_daily else 1280
-            height = max(minimum_height, header_h + content_h + footer_h + 40)
+            def draw_head(draw):
+                y = self._draw_report_head(draw, left, right, top, is_daily, day, date_text, accent)
+                return self._draw_report_stats(draw, left, right, y + 48, stats, accent) if stats else y
 
-            img = Image.new("RGB", (width, height), "#f7f1e8")
+            first_line = draw_head(measure) + 40
+            count = max(len(rows), 8)
+            height = first_line + count * line_h + 72 + edge
+
+            img = Image.new("RGB", (width, height), back)
             draw = ImageDraw.Draw(img)
-            for y in range(height):
-                t = y / max(height - 1, 1)
-                r = int(247 * (1 - t) + 228 * t)
-                g = int(241 * (1 - t) + 238 * t)
-                b = int(232 * (1 - t) + 230 * t)
-                draw.line((0, y, width, y), fill=(r, g, b))
+            draw.rectangle((edge, edge, width - edge - 1, height - edge - 1), fill=PAPER)
+            draw_head(draw)
+            for index in range(count):
+                y = first_line + (index + 1) * line_h
+                draw.line((left, y, right, y), fill=RULE, width=2)
+                if index < len(rows):
+                    text, indent, is_title = rows[index]
+                    draw.text((left + indent, y - 17), text, fill=accent if is_title else INK, font=title_font if is_title else body_font, anchor="ls")
 
-            # 柔和色块，纯代码渲染的模板背景（底部色块跟随画布高度）
-            overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-            od = ImageDraw.Draw(overlay)
-            od.ellipse((-180, -120, 520, 460), fill=(246, 169, 122, 85))
-            od.ellipse((760, 80, 1420, 720), fill=(94, 145, 132, 75))
-            od.ellipse((650, height - 560, 1320, height + 140), fill=(76, 98, 142, 55))
-            overlay = overlay.filter(ImageFilter.GaussianBlur(36))
-            img = Image.alpha_composite(img.convert("RGBA"), overlay)
-            draw = ImageDraw.Draw(img)
-
-            y = 74
-            draw.text((margin, y), "BiliBot 日记" if is_daily else "BiliBot 周报", fill="#24312f", font=title_font)
-            y += 72
-            date_text = date_text or (week_end if is_daily else f"{week_start} - {week_end}")
-            draw.text((margin + 2, y), f"{date_text} · 自动生成", fill="#6f746f", font=sub_font)
-
-            badge_text = "DAILY" if is_daily else "WEEKLY"
-            badge_w = self._text_width(draw, badge_text, small_font) + 42
-            self._rounded_rect(draw, (width - margin - badge_w, 86, width - margin, 132), 23, fill=(36, 49, 47, 230))
-            draw.text((width - margin - badge_w + 21, 98), badge_text, fill="#f8f0df", font=small_font)
-
-            y += 78
-            self._rounded_rect(draw, (margin, y, width - margin, y + 86), 30, fill=(255, 252, 244, 220), outline=(229, 215, 192, 220), width=2)
-            stats_line = self._truncate_weekly_line(draw, stats_line, stat_font, width - margin * 2 - 68)
-            draw.text((margin + 34, y + 26), stats_line, fill="#4a4f49", font=stat_font)
-            y += 118
-
-            palette = ["#d86f45", "#477c73", "#526c9d", "#a56a43", "#6f6f48", "#8b627a"]
-            content_bottom = height - 116
-            for idx, (title, wrapped, card_h) in enumerate(cards):
-                card_x1, card_x2 = margin, width - margin
-                if y + card_h > content_bottom:
-                    logger.warning("[BiliBot] 总结卡片高度计算异常，停止绘制剩余栏目")
-                    break
-                self._rounded_rect(draw, (card_x1, y, card_x2, y + card_h), 34, fill=(255, 253, 248, 232), outline=(229, 218, 201, 210), width=2)
-                accent = palette[idx % len(palette)]
-                self._rounded_rect(draw, (card_x1 + 24, y + 28, card_x1 + 38, y + card_h - 28), 7, fill=accent)
-                draw.text((card_x1 + 58, y + 28), title, fill="#283330", font=card_title_font)
-                ty = y + 78
-                for line in wrapped:
-                    draw.text((card_x1 + 58, ty), line, fill="#4b4d49", font=body_font)
-                    ty += line_h
-                y += card_h + 24
-
-            footer = "Generated by astrbot_plugin_bilibili_ai_bot"
-            draw.text((margin, height - 62), footer, fill="#8b8d87", font=small_font)
-            filename_prefix = "daily_summary" if is_daily else "weekly_summary"
-            path = os.path.join(TEMP_IMAGE_DIR, f"{filename_prefix}_{int(time.time())}.png")
-            img.convert("RGB").save(path, "PNG", optimize=True)
+            path = os.path.join(TEMP_IMAGE_DIR, f"{'daily' if is_daily else 'weekly'}_summary_{int(time.time())}.png")
+            img.save(path, "PNG", optimize=True)
             logger.info(f"[BiliBot] 周总结图片已渲染: {path}")
             return path
         except Exception as e:
