@@ -215,7 +215,7 @@ class Runner(HostView):
             task.cancel()
         for task in list(self.app.tool_watch_jobs.values()):
             task.cancel()
-        for task in list(self.app.tool_watch_followup_tasks):
+        for task in [*self.app.tool_watch_followup_tasks, *self.app.share_send_tasks]:
             task.cancel()
         extension_registry = self.app.extension_registry
         if extension_registry is not None:

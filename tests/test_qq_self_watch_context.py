@@ -76,6 +76,12 @@ class OwnerFeedbackHintTests(unittest.IsolatedAsyncioTestCase):
         await qq_context.inject_bili_memory(app, event, types.SimpleNamespace())
         self.assertEqual(blocks, ["HINT"])
 
+    async def test_own_wakeup_is_not_treated_as_the_owner_talking(self):
+        qq_context, app, blocks, event = self._run("aiocqhttp:FriendMessage:20002")
+        event.source_id = "astrbot_plugin_bilibili_ai_bot"
+        await qq_context.inject_bili_memory(app, event, types.SimpleNamespace())
+        self.assertEqual(blocks, [])
+
     async def test_no_hint_elsewhere_or_for_non_admin(self):
         for umo, admin in (("aiocqhttp:GroupMessage:1", True), ("aiocqhttp:FriendMessage:20002", False)):
             qq_context, app, blocks, event = self._run(umo, admin)

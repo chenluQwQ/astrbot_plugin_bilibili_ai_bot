@@ -15,7 +15,7 @@ class ShareDelivery(HostView):
     """延时清理的任务挂在 ``_share_cleanup_tasks``。"""
 
     HOST_API = frozenset({
-        "processes", "qq_chat", "settings", "video_files",
+        "processes", "qq_chat", "settings", "share_session", "video_files",
     })
 
     def __init__(self, host):
@@ -31,6 +31,9 @@ class ShareDelivery(HostView):
         if segment_sec <= 0:
             logger.info("[BiliBot] 群聊原视频分段已关闭，直接尝试发送整段视频")
             return [video_path], False
+        if duration > 0 and size_mb > max_mb:
+            # 清晰度高时不到一段的长度也可能超过上限，按大小缩短；只能切在关键帧上，留一成余量
+            segment_sec = min(segment_sec, int(duration * max_mb / size_mb * 0.9))
         segment_sec = max(30, segment_sec)
         if duration <= segment_sec and size_mb <= max_mb:
             return [video_path], False
@@ -58,7 +61,7 @@ class ShareDelivery(HostView):
         return segments[:max_segments], len(segments) > max_segments
 
     def _prepare_share_send_files(self, paths, bvid):
-        """复制一份专供适配器发送的文件，避免原下载/切片文件被后续清理影响。"""
+        """另留一份专供适配器发送的文件，避免原下载/切片文件被后续清理影响。"""
         send_dir = os.path.join(TEMP_VIDEO_DIR, f"share_send_{bvid}_{int(time.time() * 1000)}")
         os.makedirs(send_dir, exist_ok=True)
         send_paths = []
@@ -67,7 +70,10 @@ class ShareDelivery(HostView):
                 continue
             ext = os.path.splitext(path)[1].lower() or ".mp4"
             dest = os.path.join(send_dir, f"share_{idx:03d}{ext}")
-            shutil.copy2(path, dest)
+            try:
+                os.link(path, dest)
+            except OSError:  # 有的文件系统不支持硬链接
+                shutil.copy2(path, dest)
             send_paths.append(dest)
         return send_paths
 
@@ -93,7 +99,7 @@ class ShareDelivery(HostView):
         self._cleanup_share_video_files(paths)
 
     async def _send_shared_video(self, event, bvid, duration=None):
-        """Download and send the original video; a dict result reports its message id."""
+        """Download and send the original video; a dict result means it was sent (with its message id, if known)."""
         if not self.settings.get("BILI_SHARE_PARSE_SEND_VIDEO"):
             return
         if not self.processes._find_command("yt-dlp"):
@@ -108,6 +114,7 @@ class ShareDelivery(HostView):
             video_path = await self.video_files._download_video(
                 bvid, max_height=max_height, duration=duration, prefer_high=True)
             if not video_path:
+                self.share_session._forget_share_hit(event, bvid)
                 yield event.plain_result(f"⚠️ 原视频下载失败，先看链接吧： https://www.bilibili.com/video/{bvid}")
                 return
             raw_send_paths, skipped = await self._split_share_video_for_chat(video_path)
@@ -132,15 +139,17 @@ class ShareDelivery(HostView):
                 yield event.plain_result("当前适配器不支持视频聊天记录合集，改为逐段发送。")
                 for comp in components:
                     yield event.chain_result([comp])
+                yield {"message_id": ""}
             else:
                 handled, message_id = await self.qq_chat._send_onebot_chain(event, chain[0])
                 if handled:
                     if message_id is None:
                         yield event.plain_result(f"原视频没发出去，先看链接吧： https://www.bilibili.com/video/{bvid}")
-                    elif message_id:
+                    else:
                         yield {"message_id": message_id}
                 else:
                     yield event.chain_result(chain)
+                    yield {"message_id": ""}
             if skipped:
                 yield event.plain_result("后面还有内容，我先按配置发到这里；想多发可以调大 BILI_SHARE_PARSE_MAX_SEGMENTS。")
         finally:

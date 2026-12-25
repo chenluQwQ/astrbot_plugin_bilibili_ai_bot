@@ -6,6 +6,7 @@ import asyncio
 import re
 
 from ..infra.host_view import HostView
+from ..infra.qq_chat import is_own_wakeup
 
 _COMMAND_WORD = re.compile(r"^bili(?:umo|[\u4e00-\u9fff]{2,6})(?:\s|$)", re.IGNORECASE)
 
@@ -24,7 +25,11 @@ class ShareHandler(HostView):
         text_override=None,
         trigger_mode="auto",
         show_errors=False,
+        on_sent=None,
     ):
+        """``on_sent``：原视频真的发出去以后调一次。"""
+        if trigger_mode == "auto" and is_own_wakeup(event):
+            return
         if not self.settings.get("ENABLE_BILI_SHARE_PARSE"):
             if show_errors:
                 yield event.plain_result("⚠️ B站视频解析总开关已关闭，请先用 /bili开关 解析 开启。")
@@ -92,16 +97,20 @@ class ShareHandler(HostView):
         # 看不看由 Bot 自己决定，和下载发送并行；评价要等视频发出后才能引用它。
         reply_target = asyncio.get_running_loop().create_future()
         self.share_reaction._start_share_reaction(event, info, share_record, reply_target)
+        sent = False
         sent_message_id = None
         try:
             async for result in self.share_delivery._send_shared_video(event, bvid, info.get("duration")):
                 if isinstance(result, dict):
+                    sent = True
                     sent_message_id = result.get("message_id") or sent_message_id
                 else:
                     yield result
         finally:
             if not reply_target.done():
                 reply_target.set_result(sent_message_id or self.qq_chat._event_message_id(event))
+        if sent and on_sent is not None:
+            on_sent()
 
     async def _get_video_info_by_share_target(self, target):
         if target.get("bvid"):
