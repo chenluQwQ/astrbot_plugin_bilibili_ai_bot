@@ -1,6 +1,6 @@
 # astrbot_plugin_bilibili_ai_bot
 
-B站 AI Bot 插件 for [AstrBot](https://github.com/AstrBotDevs/AstrBot) — 让你的 AI 角色在 B 站评论区”活”起来。
+B站 AI Bot 插件 for [AstrBot](https://github.com/AstrBotDevs/AstrBot) — 让你的 AI 角色在 B 站评论区「活」起来。
 
 Bot 有自己的一天：睡醒、排日程、刷视频、回评论和私信、发动态，夜里整理记忆。看视频时看画面也听声音，记得看过什么、和谁聊过什么。
 
@@ -154,7 +154,7 @@ QQ 个人号（aiocqhttp）实际验证过，其他 AstrBot 平台理论上能�
 ## 🔗 相关
 
 - [AstrBot 文档](https://docs.astrbot.app/)
-- [我会直播！——直播陪伴插件](https://github.com/menglimi/astrbot_plugin_live_stream_companion)：推荐给需要 B站直播弹幕、Live2D、TTS、OBS 字幕与直播记忆完整联动的用户。BiliBot 本体保留轻量直播弹幕回复，两者可按直播需求选择或联动使用。
+- [我会直播！——直播陪伴插件](https://github.com/menglimi/astrbot_plugin_live_stream_companion)：推荐给需要 B站直播弹幕、Live2D、TTS、OBS 字幕与直播记忆完整联动的用户。BiliBot 自己不再参与直播弹幕。
 - 给其他插件用的扩展接口：[Extension API v1](docs/extension-api-v1.md)
 
 ## 💕感谢重要的人
