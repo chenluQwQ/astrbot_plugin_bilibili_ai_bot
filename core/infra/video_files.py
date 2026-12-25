@@ -10,6 +10,8 @@ import os
 import re
 import shutil
 import time
+import uuid
+import weakref
 from urllib.parse import urlsplit, urlunsplit
 
 from astrbot.api import logger
@@ -17,6 +19,7 @@ from astrbot.api import logger
 from ..config import TEMP_VIDEO_DIR
 from ..network import download_proxy_args, redact_proxy_error
 from ..video_diagnostics import exception_detail, safe_detail, set_call_diagnostic
+from .cache_files import KEPT_VIDEO_DIR, KEPT_VIDEO_PREFIX, drop_old_kept_videos
 
 
 def _yt_dlp_error(stderr):
@@ -108,6 +111,7 @@ class VideoFiles:
     def __init__(self, host):
         self._host = host
         self._mirror_until = 0.0
+        self._download_locks = weakref.WeakValueDictionary()
 
     @property
     def config(self):
@@ -192,6 +196,57 @@ class VideoFiles:
         return candidates[0][2]
 
     async def _download_video(self, bvid, max_height=480, *, output_dir=None, duration=None):
+        """拿一份视频文件，放在 ``output_dir``（默认临时目录）。这份归调用方，用完自己删。
+
+        一天内下过的直接用留着的那份；同一个视频同时只下一次，后来的等它下完。
+        不按清晰度分开留：每次都从最低一档往上试（见 ``_format_fallbacks``），留下的就是能下到的最低一档。
+        """
+        set_call_diagnostic()
+        lock = self._download_locks.get(bvid)
+        if lock is None:
+            lock = self._download_locks[bvid] = asyncio.Lock()
+        async with lock:
+            keep_dir = os.path.join(TEMP_VIDEO_DIR, KEPT_VIDEO_DIR)
+            drop_old_kept_videos(TEMP_VIDEO_DIR)
+            kept = self._kept_video(bvid)
+            if kept:
+                logger.info(f"[BiliBot] 这个视频刚下载过({bvid})，直接用留着的文件")
+            try:
+                if not kept:
+                    os.makedirs(keep_dir, exist_ok=True)
+                    try:
+                        fetched = await self._fetch_video(bvid, max_height, output_dir=keep_dir, duration=duration)
+                        if not fetched:
+                            return None
+                        kept = os.path.join(keep_dir, f"{KEPT_VIDEO_PREFIX}{bvid}{os.path.splitext(fetched)[1].lower()}")
+                        os.replace(fetched, kept)
+                        # yt-dlp 会把修改时间写成视频发布的时间，改成现在，过期才算得对
+                        os.utime(kept)
+                    finally:
+                        self._cleanup_partial_downloads(bvid, output_dir=keep_dir)
+                target = os.path.join(
+                    output_dir or TEMP_VIDEO_DIR, f"{bvid}_{uuid.uuid4().hex[:8]}{os.path.splitext(kept)[1]}")
+                try:
+                    os.link(kept, target)
+                except OSError:  # 有的文件系统不支持硬链接
+                    await asyncio.to_thread(shutil.copyfile, kept, target)
+            except OSError as exc:
+                set_call_diagnostic(reason=exception_detail(exc, self.config))
+                logger.warning(f"[BiliBot] 视频文件存取失败({bvid}): {exception_detail(exc, self.config)}")
+                return None
+            # 领走之后再清：太大的视频留不下，但这一次照样能用
+            drop_old_kept_videos(TEMP_VIDEO_DIR)
+            return target
+
+    def _kept_video(self, bvid):
+        for ext in sorted(self._VIDEO_FILE_EXTS):
+            path = os.path.join(TEMP_VIDEO_DIR, KEPT_VIDEO_DIR, f"{KEPT_VIDEO_PREFIX}{bvid}{ext}")
+            if os.path.isfile(path):
+                return path
+        return None
+
+    async def _fetch_video(self, bvid, max_height=480, *, output_dir=None, duration=None):
+        """真去下载。文件都用 bvid 开头、下之前会清掉同名残留，所以只给 ``_download_video`` 在锁里用。"""
         set_call_diagnostic()
         timeout = self._video_download_timeout(duration)
         download_dir = output_dir or TEMP_VIDEO_DIR

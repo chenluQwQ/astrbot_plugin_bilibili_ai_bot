@@ -65,16 +65,16 @@ FAIL = (1, "", "格式不可用")
 MP4 = {"BV1.mp4": 5}
 # 场景名 → (方法, 参数函数(目录), 命令脚本, 预先放好的文件, 配置)
 SCENES = {
-    "download/first_format": ("_download_video", lambda d: ("BV1",), [(0, "", "", MP4)], {}, {}),
-    "download/into_output_dir": ("_download_video", lambda d: ("BV1",), [(0, "", "", MP4)], {}, {"_use_output_dir": True}),
-    "download/height": ("_download_video", lambda d: ("BV1", 720), [(0, "", "", MP4)], {}, {}),
-    "download/buvid_and_proxy": ("_download_video", lambda d: ("BV1",), [(0, "", "", MP4)], {}, {"BUVID3": "b3", "PROXY_URL": "http://127.0.0.1:7890"}),
-    "download/audio_only_then_ok": ("_download_video", lambda d: ("BV1",), [(0, "", "", {"BV1.m4a": 5}), (0, "", "", MP4)], {}, {}),
-    "download/fail_then_ok": ("_download_video", lambda d: ("BV1",), [FAIL, (0, "", "", MP4)], {}, {}),
-    "download/all_fail": ("_download_video", lambda d: ("BV1", 360), [FAIL] * 20, {}, {}),
-    "download/no_stderr": ("_download_video", lambda d: ("BV1", 360), [(1, "", "")] * 20, {}, {}),
-    "download/clears_leftovers": ("_download_video", lambda d: ("BV1",), [(0, "", "", MP4)], {"BV1.part": 1, "BV2.mp4": 1}, {}),
-    "download/cookie_unwritable": ("_download_video", lambda d: ("BV1",), [], {}, {"_missing_dir": True}),
+    "download/first_format": ("_fetch_video", lambda d: ("BV1",), [(0, "", "", MP4)], {}, {}),
+    "download/into_output_dir": ("_fetch_video", lambda d: ("BV1",), [(0, "", "", MP4)], {}, {"_use_output_dir": True}),
+    "download/height": ("_fetch_video", lambda d: ("BV1", 720), [(0, "", "", MP4)], {}, {}),
+    "download/buvid_and_proxy": ("_fetch_video", lambda d: ("BV1",), [(0, "", "", MP4)], {}, {"BUVID3": "b3", "PROXY_URL": "http://127.0.0.1:7890"}),
+    "download/audio_only_then_ok": ("_fetch_video", lambda d: ("BV1",), [(0, "", "", {"BV1.m4a": 5}), (0, "", "", MP4)], {}, {}),
+    "download/fail_then_ok": ("_fetch_video", lambda d: ("BV1",), [FAIL, (0, "", "", MP4)], {}, {}),
+    "download/all_fail": ("_fetch_video", lambda d: ("BV1", 360), [FAIL] * 20, {}, {}),
+    "download/no_stderr": ("_fetch_video", lambda d: ("BV1", 360), [(1, "", "")] * 20, {}, {}),
+    "download/clears_leftovers": ("_fetch_video", lambda d: ("BV1",), [(0, "", "", MP4)], {"BV1.part": 1, "BV2.mp4": 1}, {}),
+    "download/cookie_unwritable": ("_fetch_video", lambda d: ("BV1",), [], {}, {"_missing_dir": True}),
     "pick/prefers_mp4_then_size": ("_pick_downloaded_video_file", lambda d: ("BV1",), [], {"BV1.mkv": 50, "BV1.mp4": 5, "BV1_a.mp4": 9, "BV1.m4a": 90, "BV1.part": 90, "BV1_cookies.txt": 9, "BV1.txt": 9, "BV2.mp4": 90}, {}),
     "pick/empty_file": ("_pick_downloaded_video_file", lambda d: ("BV1",), [], {"BV1.mp4": 0}, {}),
     "pick/none": ("_pick_downloaded_video_file", lambda d: ("BV1",), [], {}, {}),
@@ -144,7 +144,7 @@ class VideoFilesSnapshotTests(unittest.IsolatedAsyncioTestCase):
                 "result": json.loads(probe._clean(json.dumps(result, ensure_ascii=False))),
                 "calls": probe.calls,
                 "files": leftover,
-                "diagnostic": json.loads(probe._clean(json.dumps(get_call_diagnostic(), ensure_ascii=False))) if method == "_download_video" else None,
+                "diagnostic": json.loads(probe._clean(json.dumps(get_call_diagnostic(), ensure_ascii=False))) if method == "_fetch_video" else None,
             }, ensure_ascii=False))
 
     async def test_matches_snapshot(self):

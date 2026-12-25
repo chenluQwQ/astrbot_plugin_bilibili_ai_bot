@@ -459,7 +459,7 @@ def _check_video_download_uses_short_timeout_for_each_format():
     probe.processes._run_process = fake_run_process
     with tempfile.TemporaryDirectory() as temp_dir:
         with patch("core.infra.video_files.TEMP_VIDEO_DIR", temp_dir):
-            result = asyncio.run(probe.video_files._download_video("BV1TEST12345", max_height=360))
+            result = asyncio.run(probe.video_files._fetch_video("BV1TEST12345", max_height=360))
 
     expected_formats = probe.video_files._format_fallbacks(360)
     assert result is None

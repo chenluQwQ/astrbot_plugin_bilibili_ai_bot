@@ -286,7 +286,7 @@ class VideoDownloadResilienceTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as folder:
             probe = _DownloadProbe(folder, [(0, "", "")])
             with patch("core.infra.video_files.TEMP_VIDEO_DIR", folder):
-                fp = await probe.video_files._download_video("BV1RESILIENCE", duration=60)
+                fp = await probe.video_files._fetch_video("BV1RESILIENCE", duration=60)
             self.assertTrue(fp and fp.endswith("BV1RESILIENCE.mp4"))
             cmd = probe.commands[0]
             self.assertIn("--merge-output-format", cmd)
@@ -307,7 +307,7 @@ class VideoDownloadResilienceTests(unittest.IsolatedAsyncioTestCase):
             formats = probe.video_files._format_fallbacks(720)
             self.assertEqual(len(formats), 8)
             with patch("core.infra.video_files.TEMP_VIDEO_DIR", folder):
-                fp = await probe.video_files._download_video("BV1RESILIENCE", max_height=720, duration=120)
+                fp = await probe.video_files._fetch_video("BV1RESILIENCE", max_height=720, duration=120)
             self.assertTrue(fp and fp.endswith("BV1RESILIENCE.mp4"))
             attempted_formats = [cmd[cmd.index("--format") + 1] for cmd in probe.commands]
             self.assertEqual(
@@ -320,7 +320,7 @@ class VideoDownloadResilienceTests(unittest.IsolatedAsyncioTestCase):
             probe = _DownloadProbe(folder, [(124, "", "timeout")] * 10)
             formats = probe.video_files._format_fallbacks(480)
             with patch("core.infra.video_files.TEMP_VIDEO_DIR", folder):
-                fp = await probe.video_files._download_video("BV1RESILIENCE", max_height=480, duration=60)
+                fp = await probe.video_files._fetch_video("BV1RESILIENCE", max_height=480, duration=60)
             self.assertIsNone(fp)
             attempted_formats = [cmd[cmd.index("--format") + 1] for cmd in probe.commands]
             # Format 1 timeout, format 2 timeout -> jump straight to final fallback -> timeout -> stop.

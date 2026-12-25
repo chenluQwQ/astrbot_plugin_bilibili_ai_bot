@@ -22,7 +22,7 @@ class Probe(VideoParts):
 
 def download(probe, **kwargs):
     with tempfile.TemporaryDirectory() as directory, patch("core.infra.video_files.TEMP_VIDEO_DIR", directory):
-        return asyncio.run(probe.video_files._download_video("BV1TEST12345", **kwargs))
+        return asyncio.run(probe.video_files._fetch_video("BV1TEST12345", **kwargs))
 
 
 class LongVideoDownloadTest(unittest.TestCase):

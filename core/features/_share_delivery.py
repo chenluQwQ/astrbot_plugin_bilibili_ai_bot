@@ -97,7 +97,7 @@ class ShareDelivery(HostView):
         if not self.settings.get("BILI_SHARE_PARSE_SEND_VIDEO"):
             return
         if not self.processes._find_command("yt-dlp"):
-            yield event.plain_result("⚠️ 没找到 yt-dlp，暂时只能发解析卡和链接。")
+            yield event.plain_result(f"⚠️ 没找到 yt-dlp，发不了原视频，先看链接吧： https://www.bilibili.com/video/{bvid}")
             return
         video_path = None
         raw_send_paths = []
@@ -107,12 +107,12 @@ class ShareDelivery(HostView):
             max_height = max(144, int(self.settings.get("BILI_SHARE_PARSE_VIDEO_MAX_HEIGHT")))
             video_path = await self.video_files._download_video(bvid, max_height=max_height, duration=duration)
             if not video_path:
-                yield event.plain_result("⚠️ 原视频下载失败，先看解析卡和链接吧。")
+                yield event.plain_result(f"⚠️ 原视频下载失败，先看链接吧： https://www.bilibili.com/video/{bvid}")
                 return
             raw_send_paths, skipped = await self._split_share_video_for_chat(video_path)
             send_paths = self._prepare_share_send_files(raw_send_paths, bvid)
             if not send_paths:
-                yield event.plain_result("⚠️ 原视频切片准备失败，先看解析卡和链接吧。")
+                yield event.plain_result(f"⚠️ 原视频切片准备失败，先看链接吧： https://www.bilibili.com/video/{bvid}")
                 return
             components = []
             for path in send_paths:

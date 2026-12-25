@@ -1781,7 +1781,7 @@
     "description": "【分享解析】允许模型调用解析工具",
     "type": "bool",
     "default": true,
-    "hint": "模型可以自己调用解析，把卡片和视频发到当前会话。还要打开「QQ 里可以让 Bot 调用B站工具」。",
+    "hint": "模型可以自己调用解析，发到当前会话：群聊发卡片和视频，私聊只发视频。还要打开「QQ 里可以让 Bot 调用B站工具」。",
     "condition": {
       "ENABLE_BILI_SHARE_PARSE": true
     }

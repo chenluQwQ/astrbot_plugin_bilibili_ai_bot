@@ -405,7 +405,7 @@ class InspectionTests(unittest.IsolatedAsyncioTestCase):
                 (output / (BV + ".mp4")).write_bytes(b"inspection")
                 return 0, "", ""
             bot.processes._run_process = run
-            result = await bot.video_files._download_video(BV, output_dir=str(output))
+            result = await bot.video_files._fetch_video(BV, output_dir=str(output))
             self.assertEqual(Path(result).read_bytes(), b"inspection")
             self.assertEqual(shared.read_bytes(), b"shared")
             self.assertFalse((output / (BV + "_cookies.txt")).exists())

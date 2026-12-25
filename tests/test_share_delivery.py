@@ -81,11 +81,14 @@ class ShareDeliveryTests(unittest.IsolatedAsyncioTestCase):
                 with self.subTest(scene=scene, mode=mode):
                     probe = ShareProbe(["/fake/video.mp4"])
                     messages = await self.collect(probe, scene, mode)
-                    self.assertEqual([item[0].type for item in messages], ["plain", "video"])
-                    self.assertIn("请稍等...视频一会发出", messages[0][0].text)
-                    self.assertEqual(len(messages[1]), 1)
-                    self.assertEqual(messages[1][0].path, "/fake/video.mp4")
-                    self.assertNotIn("回放切片", messages[0][0].text)
+                    if (scene, mode) == ("FriendMessage", "llm"):
+                        self.assertEqual([item[0].type for item in messages], ["video"])
+                    else:
+                        self.assertEqual([item[0].type for item in messages], ["plain", "video"])
+                        self.assertIn("请稍等...视频一会发出", messages[0][0].text)
+                        self.assertNotIn("回放切片", messages[0][0].text)
+                    self.assertEqual(len(messages[-1]), 1)
+                    self.assertEqual(messages[-1][0].path, "/fake/video.mp4")
                     probe.share_delivery._cleanup_share_video_files_later.assert_awaited_once_with(
                         ["/fake/video.mp4", "/fake/original.mp4"], delay=1200,
                     )
@@ -96,9 +99,10 @@ class ShareDeliveryTests(unittest.IsolatedAsyncioTestCase):
             for mode in ("auto", "manual", "llm"):
                 with self.subTest(scene=scene, mode=mode):
                     messages = await self.collect(ShareProbe(paths), scene, mode)
-                    self.assertEqual([item[0].type for item in messages], ["plain", "nodes"])
+                    card = [] if (scene, mode) == ("FriendMessage", "llm") else ["plain"]
+                    self.assertEqual([item[0].type for item in messages], [*card, "nodes"])
                     self.assertTrue(all(len(item) == 1 for item in messages))
-                    nodes = messages[1][0].nodes
+                    nodes = messages[-1][0].nodes
                     self.assertEqual([node.content[0].path for node in nodes], paths)
                     self.assertTrue(all(len(node.content) == 1 and node.content[0].type == "video" for node in nodes))
                     self.assertTrue(all(node.uin == "10000" for node in nodes))
@@ -129,6 +133,21 @@ class ShareDeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(messages), 1)
         self.assertNotIn("请稍等", messages[0][0].text)
         probe.video_files._download_video.assert_not_awaited()
+
+    async def test_private_tool_request_without_video_delivery_keeps_the_card(self):
+        probe = ShareProbe(["/fake/video.mp4"])
+        probe.config["BILI_SHARE_PARSE_SEND_VIDEO"] = False
+        messages = await self.collect(probe, "FriendMessage", "llm")
+        self.assertEqual([item[0].type for item in messages], ["plain"])
+        self.assertIn("B站视频解析", messages[0][0].text)
+
+    async def test_private_tool_request_reports_failed_download_with_link(self):
+        probe = ShareProbe(["/fake/video.mp4"])
+        probe.video_files._download_video = AsyncMock(return_value=None)
+        messages = await self.collect(probe, "FriendMessage", "llm")
+        self.assertEqual(len(messages), 1)
+        self.assertIn("下载失败", messages[0][0].text)
+        self.assertIn("https://www.bilibili.com/video/BV1udYT69EUv", messages[0][0].text)
 
 
 class OneBotEvent(Event):
@@ -256,6 +275,27 @@ class ShareReactionTests(unittest.IsolatedAsyncioTestCase):
         event.bot.call_action.assert_awaited_once()
         self.assertEqual([m[0].type for m in messages], ["plain", "plain"])
         self.assertIn("没发出去", messages[1][0].text)
+
+    async def test_private_tool_request_sent_by_onebot_is_not_reported_as_unrecognized(self):
+        from core.tools.share import build
+
+        probe = ReactionProbe([])
+        probe.config.update({"BILI_SHARE_PARSE_AUTO_WATCH": False, "BILI_SHARE_PARSE_LLM_TRIGGER_ENABLED": True})
+        event = OneBotEvent()
+        event.unified_msg_origin = "aiocqhttp:FriendMessage:10001"
+        event.get_group_id = lambda: ""
+        event.send = AsyncMock()
+        app = types.SimpleNamespace(
+            collect_share_text=lambda _event, include_reply: event.message_str,
+            handle_share=probe.share._handle_bili_share,
+        )
+        (tool_class,) = build(types.SimpleNamespace(app=app, plugin=probe))
+        context = types.SimpleNamespace(context=types.SimpleNamespace(event=event))
+        result = await tool_class.call(None, context, target="BV1udYT69EUv")
+        event.bot.call_action.assert_awaited_once()
+        self.assertEqual(event.bot.call_action.await_args.args[0], "send_private_msg")
+        event.send.assert_not_awaited()
+        self.assertIn("已直接发到当前聊天", result)
 
 
 class SessionLookupTests(unittest.IsolatedAsyncioTestCase):

@@ -79,7 +79,14 @@ class ShareHandler(HostView):
 
         intro = self._share_video_intro(info)
         share_record = self.share_session._remember_recent_group_share(event, info, intro)
-        yield event.plain_result(self._build_share_card_text(info, intro))
+        # 私聊里叫它发视频，就只发视频，不带解析卡。没开发送视频时只有卡片可发，照发。
+        only_video = (
+            trigger_mode == "llm"
+            and self.settings.get("BILI_SHARE_PARSE_SEND_VIDEO")
+            and self.share_session._share_scene(event)[0] == "private_share"
+        )
+        if not only_video:
+            yield event.plain_result(self._build_share_card_text(info, intro))
 
         # 解析只是把视频下载发出去，不算看过，也不写长期记忆；“上面那个视频”靠 share_record 的会话上下文。
         # 看不看由 Bot 自己决定，和下载发送并行；评价要等视频发出后才能引用它。
