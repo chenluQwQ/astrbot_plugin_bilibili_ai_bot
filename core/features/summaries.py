@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from astrbot.api import logger
 
 from ..infra.host_view import HostView
-from ._summary_text import build_data_report, diary_material, diary_prompt, has_activity, period_label, summary_style
+from ._summary_text import build_data_report, diary_material, diary_prompt, has_activity, period_label, report_day, summary_style
 
 
 @dataclass(frozen=True)
@@ -26,12 +26,12 @@ class _Delivery:
 
 WEEKLY_DELIVERY = _Delivery(
     name="周总结", mode_key="WEEKLY_SUMMARY_MODE", umo_keys=("WEEKLY_SUMMARY_QQ_UMO", "OWNER_QQ_UMO", "ABUSE_ALERT_QQ_UMO"),
-    qq_title="📅 本周B站生活周报", dynamic_image_text="📅 这周的B站生活周报来啦，整理成图片存档一下。", log_flag="weekly",
+    qq_title="写了篇周记", dynamic_image_text="写了篇周记", log_flag="weekly",
 )
 DAILY_DELIVERY = _Delivery(
     name="日总结", mode_key="DAILY_SUMMARY_MODE",
     umo_keys=("DAILY_SUMMARY_QQ_UMO", "OWNER_QQ_UMO", "WEEKLY_SUMMARY_QQ_UMO", "ABUSE_ALERT_QQ_UMO"),
-    qq_title="今日B站生活小结", dynamic_image_text="今天的B站生活小结，留个轻量存档。", log_flag="daily_summary",
+    qq_title="写了篇日记", dynamic_image_text="写了篇日记", log_flag="daily_summary",
 )
 
 
@@ -243,7 +243,7 @@ class Summaries(HostView):
             self.summary_archive._save_daily_summary_record(placeholder, [], "", structured)
             await self._persist_cycle_summary("daily", period_key, structured, placeholder, [])
             return None, [], None
-        image_path = self.summary_image._render_weekly_summary_image(summary, report_kind="daily", date_text=period_label("daily")) if self.settings.get("DAILY_SUMMARY_RENDER_IMAGE") else None
+        image_path = self.summary_image._render_weekly_summary_image(summary, report_kind="daily", date_text=period_label("daily"), day=report_day()) if self.settings.get("DAILY_SUMMARY_RENDER_IMAGE") else None
         delivered = await self._deliver_daily_summary(summary, image_path=image_path)
         self.summary_archive._save_daily_summary_record(summary, delivered, image_path or "", structured)
         await self._persist_cycle_summary("daily", period_key, structured, summary, delivered)
