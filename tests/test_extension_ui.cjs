@@ -122,3 +122,34 @@ test('learned memes and waiting words are shown, escaped, and say why nothing is
   api.state.memes = { error: '<i>x</i>' };
   assert.match(render(), /读取失败：&lt;i&gt;x/);
 });
+
+test('overview lists what was done today, newest first, escaped and without deleted posts', () => {
+  const { context, api } = loadUI();
+  const render = () => vm.runInContext('renderTodayBrief()', context);
+  api.state.overviewToday = {};
+  assert.match(render(), /今天还没做什么/);
+  api.state.overviewToday = {
+    videos: [{ time: '10:12', title: '<b>潮汐</b>', score: 8 }],
+    bangumi: [{ time: '12:10', title: '番', ep_index: '3', score: 7 }],
+    comments: [
+      { time: '15:31', kind: 'reply', to_user: '<i>A</i>', text: '删掉的', delete_state: 'succeeded' },
+      { time: '16:02', kind: 'reply', to_user: '<i>B</i>', text: '下次一起看', result: 'unknown' },
+    ],
+    dynamics: [{ time: '16:30', text: '<script>动态' }],
+  };
+  const html = render();
+  assert.doesNotMatch(html, /<b>潮汐|<i>B|<script>|删掉的/);
+  assert.match(html, /不确定发没发/);
+  const order = ['16:30', '16:02', '12:10', '10:12'].map((time) => html.indexOf(time));
+  assert.ok(order.every((at, index) => at > 0 && (index === 0 || at > order[index - 1])));
+  api.state.overviewToday = { videos: Array.from({ length: 20 }, (_, i) => ({ time: `10:${10 + i}`, title: 't' })) };
+  assert.equal(render().split('<li>').length - 1, 9);
+});
+
+test('every kind of activity has its own color in the stylesheet', () => {
+  const { context } = loadUI();
+  const css = fs.readFileSync(path.join(__dirname, '../pages/bilibot/styles.css'), 'utf8');
+  const kinds = vm.runInContext('[...Object.keys(EVENT_STYLES), ...AUTONOMY_CAPABILITIES.map((item) => item.tone), "comment"].join(" ")', context);
+  for (const kind of new Set(kinds.split(' '))) assert.ok(css.includes(`.tone-${kind} { --c:`), kind);
+  assert.equal(vm.runInContext('toneOf("没见过的")', context), 'tone-proactive');
+});
