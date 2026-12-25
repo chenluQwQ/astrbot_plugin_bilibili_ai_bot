@@ -78,7 +78,7 @@ def fake_host(*, cookie=(True, "ok"), has_cookie=True):
     host.yt_dlp_updater = types.SimpleNamespace(cancel=lambda: log.append("yt_dlp.cancel"))
     host.dependencies = types.SimpleNamespace(
         start=lambda: log.append("dependencies.start"), cancel=lambda: log.append("dependencies.cancel"))
-    host.app = types.SimpleNamespace(tool_watch_jobs={}, tool_watch_followup_tasks=set(),
+    host.app = types.SimpleNamespace(tool_watch_jobs={}, tool_watch_followup_tasks=set(), share_send_tasks=set(),
                                      extension_registry=_AsyncService(log, "extensions"))
     for name in ("_proactive_task", "_dynamic_task", "_bangumi_task", "_special_follow_task",
                  "_dynamic_watch_task", "_consolidation"):

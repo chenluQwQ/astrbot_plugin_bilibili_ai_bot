@@ -97,6 +97,18 @@ class VideoReuseTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sort_args, ["--format-sort", "res:720"])
         self.assertEqual(files._download_plan(720, False), (files._format_fallbacks(720), []))
 
+    async def test_sharp_timeout_on_a_long_video_falls_back_to_small(self):
+        class Slow(Probe):
+            async def _run_process(self, *args, **kwargs):
+                if "-J" not in args and args[args.index("--format") + 1].startswith("bestvideo[ext=mp4]+"):
+                    self.slow = getattr(self, "slow", 0) + 1
+                    return 124, "", "timeout"
+                return await super()._run_process(*args, **kwargs)
+
+        probe = Slow()
+        self.assertTrue(await probe.video_files._download_video(BV, 720, prefer_high=True, duration=1800))
+        self.assertEqual((probe.slow, probe.downloads), (1, 1))
+
     async def test_output_dir_gets_its_own_copy(self):
         probe = Probe()
         await probe.video_files._download_video(BV)

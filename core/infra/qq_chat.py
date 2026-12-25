@@ -4,7 +4,13 @@ from __future__ import annotations
 import asyncio
 
 from astrbot.api import logger
+from ..config import PLUGIN_NAME
 from .host_view import HostView
+
+
+def is_own_wakeup(event):
+    """这条是插件自己发的唤醒（见 ``_wake_agent``），不是谁发来的消息。"""
+    return getattr(event, "source_id", None) == PLUGIN_NAME
 
 
 class QQChat(HostView):
@@ -105,6 +111,31 @@ class QQChat(HostView):
         if reply_to:
             chain.insert(0, Comp.Reply(id=str(reply_to)))
         await self.context.send_message(umo, MessageChain(chain))
+
+    async def _wake_agent(self, event, notice):
+        """后台的事做完了，让 Bot 在原会话里接着说；返回有没有叫成。
+
+        ``notice`` 会当成这一轮的用户输入，权限沿用原来那个人的，所以只放写死的话，不放标题、简介这些外来文字。
+        AstrBot 4.30 起才有这个接口，旧版本不叫。
+        """
+        try:
+            from astrbot.core.agent_wakeup import wake_main_agent
+        except ImportError:
+            return False
+        try:
+            await wake_main_agent(
+                self.context,
+                umo=event.unified_msg_origin,
+                user_prompt=notice,
+                source="plugin",
+                source_id=PLUGIN_NAME,
+                role=str(getattr(event, "role", "") or "member"),
+                source_event=event,
+            )
+        except Exception as exc:
+            logger.warning(f"[BiliBot] 后台任务做完后唤醒失败: {exc}")
+            return False
+        return True
 
     async def _qq_session_provider_id(self, umo):
         """The chat model this QQ conversation is currently using."""

@@ -298,6 +298,116 @@ class ShareReactionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("已直接发到当前聊天", result)
 
 
+class SendReliabilityTests(unittest.IsolatedAsyncioTestCase):
+    async def segment_seconds(self, *, duration, size_mb):
+        probe = ShareProbe([])
+        del probe.share_delivery._split_share_video_for_chat
+        probe.video_files._get_video_duration = AsyncMock(return_value=duration)
+        probe.processes._run_process = AsyncMock(return_value=(1, "", "stop here"))
+        with patch("core.features._share_delivery.os.path.exists", return_value=True), \
+                patch("core.features._share_delivery.os.path.getsize", return_value=size_mb * 1024 * 1024):
+            await probe.share_delivery._split_share_video_for_chat("/fake/a.mp4")
+        call = probe.processes._run_process.await_args
+        return int(call.args[call.args.index("-segment_time") + 1]) if call else None
+
+    async def test_segments_are_shortened_to_stay_under_the_size_limit(self):
+        self.assertIsNone(await self.segment_seconds(duration=170, size_mb=60))
+        self.assertEqual(await self.segment_seconds(duration=600, size_mb=100), 180)
+        self.assertEqual(await self.segment_seconds(duration=170, size_mb=160), 76)
+
+    async def test_failed_download_can_be_retried_at_once(self):
+        probe = ShareProbe(["/fake/video.mp4"])
+        probe.video_files._download_video = AsyncMock(side_effect=[None, "/fake/original.mp4"])
+        event = Event("FriendMessage")
+
+        async def ask():
+            return [m async for m in probe.share._handle_bili_share(
+                event, text_override=event.message_str, trigger_mode="llm", show_errors=True)]
+
+        self.assertIn("下载失败", (await ask())[0][0].text)
+        self.assertEqual([m[0].type for m in await ask()], ["video"])
+        self.assertIn("刚刚解析过", (await ask())[0][0].text)
+
+    async def test_slow_send_moves_to_the_background_and_still_arrives(self):
+        from core.tools import share as share_tool
+
+        release, event = asyncio.Event(), Event("FriendMessage")
+        event.send = AsyncMock()
+
+        async def handle(*_args, on_sent, **_kwargs):
+            await release.wait()
+            yield "视频"
+            on_sent()
+
+        app = types.SimpleNamespace(
+            collect_share_text=lambda _event, include_reply: "BV1udYT69EUv", handle_share=handle, wake_agent=AsyncMock())
+        (tool_class,) = share_tool.build(types.SimpleNamespace(app=app, plugin=ShareProbe([])))
+        context = types.SimpleNamespace(context=types.SimpleNamespace(event=event))
+        with patch.object(share_tool, "SEND_INLINE_WAIT", 0.01):
+            text = await tool_class.call(None, context)
+        self.assertIn("还在下载", text)
+        event.send.assert_not_awaited()
+        release.set()
+        await asyncio.gather(*app.share_send_tasks)
+        event.send.assert_awaited_once_with("视频")
+        app.wake_agent.assert_awaited_once_with(event, share_tool.SENT_NOTICE)
+        await asyncio.sleep(0)
+        self.assertEqual(app.share_send_tasks, set())
+
+    async def woken(self, *, wait, video="/fake/original.mp4"):
+        """真走一遍发送管线，看最后有没有叫 Bot。"""
+        from core.tools import share as share_tool
+
+        probe, event = ShareProbe(["/fake/video.mp4"]), Event("FriendMessage")
+        event.send = AsyncMock()
+
+        async def download(*_args, **_kwargs):
+            await asyncio.sleep(0.05)
+            return video
+
+        probe.video_files._download_video = download
+        app = types.SimpleNamespace(
+            collect_share_text=lambda _event, include_reply: event.message_str,
+            handle_share=probe.share._handle_bili_share, wake_agent=AsyncMock())
+        (tool_class,) = share_tool.build(types.SimpleNamespace(app=app, plugin=probe))
+        context = types.SimpleNamespace(context=types.SimpleNamespace(event=event))
+        with patch.object(share_tool, "SEND_INLINE_WAIT", wait):
+            await tool_class.call(None, context)
+        await asyncio.gather(*app.share_send_tasks)
+        event.send.assert_awaited_once()
+        return app.wake_agent.await_count
+
+    async def test_only_a_background_send_that_arrived_wakes_the_bot(self):
+        self.assertEqual(await self.woken(wait=0.01), 1)
+        self.assertEqual(await self.woken(wait=5), 0)
+        self.assertEqual(await self.woken(wait=0.01, video=None), 0)
+
+    async def test_wake_goes_to_the_same_chat_with_the_callers_role(self):
+        module = types.ModuleType("astrbot.core.agent_wakeup")
+        module.wake_main_agent = AsyncMock()
+        probe, event = ShareProbe([]), Event("FriendMessage")
+        event.role, probe.context = "admin", object()
+        with patch.dict(sys.modules, {"astrbot.core.agent_wakeup": module}):
+            self.assertTrue(await probe.qq_chat._wake_agent(event, "发好了"))
+            module.wake_main_agent.side_effect = ValueError("platform gone")
+            self.assertFalse(await probe.qq_chat._wake_agent(event, "发好了"))
+        call = module.wake_main_agent.await_args_list[0]
+        self.assertEqual(call.args, (probe.context,))
+        self.assertEqual(call.kwargs, {
+            "umo": event.unified_msg_origin, "user_prompt": "发好了", "source": "plugin",
+            "source_id": "astrbot_plugin_bilibili_ai_bot", "role": "admin", "source_event": event,
+        })
+        with patch.dict(sys.modules, {"astrbot.core.agent_wakeup": None}):  # 4.30 以前没有
+            self.assertFalse(await probe.qq_chat._wake_agent(event, "发好了"))
+
+    async def test_own_wakeup_is_not_parsed_as_a_shared_link(self):
+        probe, event = ShareProbe(["/fake/video.mp4"]), Event("FriendMessage")
+        event.source_id = "astrbot_plugin_bilibili_ai_bot"
+        self.assertEqual([m async for m in probe.share._handle_bili_share(event)], [])
+        event.source_id = "someone_else"
+        self.assertTrue([m async for m in probe.share._handle_bili_share(event)])
+
+
 class SessionLookupTests(unittest.IsolatedAsyncioTestCase):
     def probe(self, persona_id, *, provider_getter=True):
         probe = ShareParts()

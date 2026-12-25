@@ -173,3 +173,7 @@ class ShareSession(HostView):
             return True
         self._bili_share_recent[share_key] = now
         return False
+
+    def _forget_share_hit(self, event, bvid):
+        """视频没下成：不算解析过，可以马上再试。"""
+        self._bili_share_recent.pop(f"{self._share_context_keys(event)[0]}:{bvid}", None)

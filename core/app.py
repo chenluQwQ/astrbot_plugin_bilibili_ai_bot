@@ -53,6 +53,8 @@ class BotApp(HostView):
         # 工具看片转后台：进行中的任务（按视频）和看完后发消息的任务
         self.tool_watch_jobs = {}
         self.tool_watch_followup_tasks = set()
+        # 工具发视频转后台：还没发完的任务
+        self.share_send_tasks = set()
         # 扩展：WebUI 注册时建好，卸载时关掉
         self.extension_registry = None
         self.extension_dispatcher = None
@@ -422,10 +424,13 @@ class BotApp(HostView):
     def collect_share_text(self, event, include_reply=False):
         return self.share_links._collect_share_text(event, include_reply=include_reply)
 
-    def handle_share(self, event, text_override=None, trigger_mode="auto", show_errors=False):
+    def handle_share(self, event, text_override=None, trigger_mode="auto", show_errors=False, on_sent=None):
         return self.share._handle_bili_share(
-            event, text_override=text_override, trigger_mode=trigger_mode, show_errors=show_errors,
+            event, text_override=text_override, trigger_mode=trigger_mode, show_errors=show_errors, on_sent=on_sent,
         )
+
+    async def wake_agent(self, event, notice):
+        return await self.qq_chat._wake_agent(event, notice)
 
     def share_scene(self, event):
         return self.share_session._share_scene(event)

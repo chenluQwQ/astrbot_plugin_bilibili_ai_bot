@@ -3,9 +3,12 @@ from __future__ import annotations
 
 from astrbot.api import logger
 from ..chat_text import clip
+from ..infra.qq_chat import is_own_wakeup
 
 
 async def inject_bili_memory(app, event, req):
+    if is_own_wakeup(event):
+        return
     try:
         await app.maybe_trigger_proactive_from_llm(event, req)
         msg = event.message_str or ""

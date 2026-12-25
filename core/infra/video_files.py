@@ -344,6 +344,10 @@ class VideoFiles:
                     continue
                 if code == 124:
                     last_err = f"下载超时（等了 {timeout} 秒）"
+                    if prefer_high and idx == 0:
+                        logger.info(f"[BiliBot] {last_err}({bvid})，清楚的下不动，改下小的")
+                        idx += 1
+                        continue
                     timeout_count += 1
                     if timeout > self._VIDEO_DOWNLOAD_FORMAT_TIMEOUT:
                         # 长视频已经等够久了，换格式只会从头再下一遍。
@@ -462,6 +466,8 @@ class VideoFiles:
                     if fp:
                         logger.info(f"[BiliBot] 视频下载成功({bvid})，线路 {mirror}，格式: {fmt}")
                         return fp
+                elif code == 124 and prefer_high and idx == 0:
+                    pass  # 清楚的下不动，改下小的
                 elif code == 124:
                     timeout_count += 1
                     if timeout > self._VIDEO_DOWNLOAD_FORMAT_TIMEOUT:

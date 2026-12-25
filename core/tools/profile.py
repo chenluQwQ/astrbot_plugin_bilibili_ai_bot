@@ -71,7 +71,7 @@ def build(kit):
         parameters: dict = Field(default_factory=lambda: {
             "type": "object",
             "properties": {
-                "user_id": {"type": "string", "description": "UID or nickname"},
+                "user_id": {"type": "string", "description": "Bilibili UID (not a QQ number) or nickname"},
                 "impression": {"type": "string", "description": f"new overall impression, replaces the old one, within {IMPRESSION_MAX} characters"},
                 "add_facts": {"type": "array", "items": {"type": "string"}, "description": f"facts to remember, each within {FACT_MAX} characters"},
                 "remove_facts": {"type": "array", "items": {"type": "string"}, "description": "facts to delete"},
@@ -85,6 +85,13 @@ def build(kit):
             "required": ["user_id"],
         })
 
+        @staticmethod
+        def _sender_id(context):
+            try:
+                return str(context.context.event.get_sender_id() or "")
+            except Exception:
+                return ""
+
         async def call(self, context: ContextWrapper[AstrAgentContext], **kwargs) -> ToolExecResult:
             who = str(kwargs.get("user_id") or "").strip()
             if not who:
@@ -92,6 +99,9 @@ def build(kit):
             uid, problem = find_uid(who)
             if not uid:
                 return problem
+            known = uid in app.user_profiles or app.affection.known(uid) or uid == str(kit.owner_uid)
+            if not known and uid == self._sender_id(context):
+                return f"{uid} 是对方的聊天账号，不是 B站 UID。主人的 B站 UID 是 {kit.owner_uid}。"
             impression = (_texts(kwargs.get("impression")) or [""])[0]
             add_facts, remove_facts = _texts(kwargs.get("add_facts")), _texts(kwargs.get("remove_facts"))
             add_tags, remove_tags = _texts(kwargs.get("add_tags")), _texts(kwargs.get("remove_tags"))
@@ -115,6 +125,8 @@ def build(kit):
                 f"加 {len(report['added'])} 条，删 {len(report['removed'])} 条"
             )
             lines = []
+            if written and not known:
+                lines.append(f"以前没有 UID:{uid} 的记录，新建了一份，和对方确认一下是不是 B站 UID。")
             if impression:
                 lines.append("印象换好了" + (f"，原来是：{report['impression_before']}" if report["impression_before"] else ""))
             if report["added"]:

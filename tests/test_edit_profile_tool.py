@@ -110,6 +110,15 @@ class EditProfileTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.profiles.get("42")["impression"], "爱看木工")
         self.assertIn("没有叫", await self.edit("谁"))
 
+    async def test_chat_account_is_not_taken_for_a_uid(self):
+        context = types.SimpleNamespace(context=types.SimpleNamespace(
+            event=types.SimpleNamespace(get_sender_id=lambda: "10001")))
+        text = await self.tool.call(context, user_id="10001", add_facts=["喜欢猫"])
+        self.assertIn("不是 B站 UID", text)
+        self.assertNotIn("10001", self.profiles)
+        self.assertIn("新建了一份", await self.tool.call(context, user_id="10002", add_facts=["喜欢猫"]))
+        self.assertNotIn("新建了一份", await self.tool.call(context, user_id="1", add_facts=["喜欢猫"]))
+
     async def test_person_the_owner_asked_to_remember_survives_the_nightly_cleanup(self):
         await self.edit("777", remove_facts=["没有的事"])
         self.assertNotIn("777", self.profiles)
