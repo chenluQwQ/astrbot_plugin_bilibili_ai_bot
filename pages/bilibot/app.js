@@ -79,6 +79,7 @@ const NAV_ITEMS = [
   ["interaction", "message", "回复与互动", "评论、私信和视频分享"],
   ["autonomy", "clock", "主动与作息", "自己做的事和每天的日程"],
   ["memory", "memory-card", "记忆与关系", "记得的事、认识的人"],
+  ["memes", "star", "学会的梗", "没看懂的词和查到的意思"],
   ["security", "controller", "工具与安全", "能用的工具、安全和限流"],
   ["account", "user", "账号连接", "登录账号、填主人"],
   ["basics", "settings", "基础设置", "人设和模型"],
@@ -126,8 +127,9 @@ const PAGE_KEYS = {
     "FIXED_PROACTIVE_WINDOWS", "FIXED_PROACTIVE_TIMES",
     "FIXED_DYNAMIC_TIMES", "FIXED_DYNAMIC_WATCH_TIMES", "FIXED_BANGUMI_TIMES", "FIXED_SPECIAL_FOLLOW_TIMES",
   ],
+  memes: ["ENABLE_MEME_LEARNING"],
   memory: [
-    "ENABLE_MEME_LEARNING", "ENABLE_AFFECTION", "ENABLE_MOOD", "PROFILE_AFFECTION_LINE", "ENABLE_FAVORITE_PROFILE", "FAVORITE_PROFILE_DAY",
+    "ENABLE_AFFECTION", "ENABLE_MOOD", "PROFILE_AFFECTION_LINE", "ENABLE_FAVORITE_PROFILE", "FAVORITE_PROFILE_DAY",
     "FAVORITE_PROFILE_MIN_LEVEL", "FAVORITE_PROFILE_FRIENDS_PER_WEEK", "AFFECTION_PROMPT_SPECIAL", "AFFECTION_PROMPT_CLOSE",
     "AFFECTION_PROMPT_FRIEND", "AFFECTION_PROMPT_NORMAL", "AFFECTION_PROMPT_STRANGER", "AFFECTION_PROMPT_COLD",
     "ENABLE_VIDEO_LONG_TERM_MEMORY", "VIDEO_MEMORY_DETAIL_DAYS", "VIDEO_MEMORY_FADE_DAYS", "VIDEO_LOW_SCORE_FORGET_BELOW", "VIDEO_LOW_SCORE_FORGET_DAYS",
@@ -295,7 +297,7 @@ const MOCK_FIELDS = {
   SECURITY_WRITE_REQUIRE_CONFIRM: ["【工具调用】代为操作B站账号前先让管理员确认", "bool", false],
   ENABLE_PERSONALITY_EVOLUTION: ["【实验性】启用旧版每日性格演化", "bool", false],
   EVOLVE_HOUR: ["【性格演化】触发时间（0-23点）", "int", 1],
-  ENABLE_MEME_LEARNING: ["【性格演化】学没看懂的梗", "bool", true],
+  ENABLE_MEME_LEARNING: ["【学梗】学没看懂的梗", "bool", true],
   EMBED_MODEL: ["【高级·记忆】Embedding 模型名称", "string", "text-embedding-3-small"],
   VIDEO_VISION_PROVIDER_ID: ["【高级·视觉】视频分析模型提供商", "string", "default"],
   ENABLE_WEB_SEARCH: ["【高级·联网搜索】启用联网搜索", "bool", true],
@@ -574,6 +576,7 @@ async function apiPost(path, body = {}) {
       Object.assign(mock.memoryCleanup, { running: false, pending: 0, share_previews: 0, finished_at: "刚刚", result });
       return structuredClone(mock.memoryCleanup);
     }
+    if (path === "memes/delete") mock.memes.memes = mock.memes.memes.filter((item) => item.word !== body.word);
     if (path === "today/dynamic/delete") {
       const item = mock.today.dynamics.find((dynamic) => dynamic.ref === body.ref);
       if (item) item.delete_state = "succeeded";
@@ -814,12 +817,17 @@ async function loadBase() {
   renderSidebar();
 }
 
+async function fetchMemes() {
+  return await apiGet("memes").catch((error) => ({ error: error.message || "读取失败" })) || {};
+}
+
 async function refreshPageData(page) {
   if (page === "overview") {
-    const [stats, persona, account, scheduleStats, security, schedule] = await Promise.all([
+    const [stats, persona, account, scheduleStats, security, schedule, memes] = await Promise.all([
       apiGet("stats"), apiGet("persona/state"), apiGet("account/info"), apiGet("schedule/stats"), apiGet("security/stats"),
-      apiGet("schedule/today").catch(() => null),
+      apiGet("schedule/today").catch(() => null), fetchMemes(),
     ]);
+    state.memes = memes;
     state.todayEvents = Array.isArray(schedule?.events) ? schedule.events : [];
     Object.assign(state, { stats: stats || {}, persona: persona || {}, account: account || {}, scheduleStats: scheduleStats || {}, security: security || {} });
   } else if (page === "autonomy") {
@@ -832,14 +840,14 @@ async function refreshPageData(page) {
     state.scheduleStats = scheduleStats || {};
     if (state.selectedScheduleIndex >= (state.schedule.events || []).length) state.selectedScheduleIndex = -1;
   } else if (page === "memory") {
-    const [memory, profiles, cleanup, memes] = await Promise.all([
+    const [memory, profiles, cleanup] = await Promise.all([
       apiGet("memory/stats"), apiGet("profiles"), apiGet("memory/cleanup").catch(() => ({})),
-      apiGet("memes").catch((error) => ({ error: error.message || "读取失败" })),
     ]);
-    state.memes = memes || {};
     state.memory = memory || {};
     state.memoryCleanup = cleanup || {};
     state.profiles = Array.isArray(profiles) ? profiles : [];
+  } else if (page === "memes") {
+    state.memes = await fetchMemes();
   } else if (page === "security") {
     const [security, availableTools] = await Promise.all([apiGet("security/stats"), apiGet("tools/available")]);
     state.security = security || {};
@@ -1552,6 +1560,7 @@ function renderPage(page) {
     interaction: renderInteraction,
     autonomy: renderAutonomy,
     memory: renderMemory,
+    memes: renderMemes,
     security: renderSecurity,
     account: renderAccount,
     basics: renderBasics,
@@ -1771,6 +1780,7 @@ function renderOverview() {
           ${monitorRow("今天的日程", schedulerHealthy ? "正常" : "要检查", "", schedulerHealthy, "schedule")}
           ${monitorRow("工具隔离", isolated ? "开着" : "关着", "", isolated, "security")}
           ${monitorRow("记忆", `${fmt(s.memory_total)} 条 · ${fmt(s.profiles_total)} 个人`, "", true, "memory")}
+          ${renderMemeRow()}
         </div>
       </article>
     </section>`;
@@ -1825,6 +1835,12 @@ function quotaCard(label, used, total, unit) {
   const left = total > 0 ? Math.max(0, total - used) : 0;
   const foot = total > 0 ? (left ? `今天还能再${unit === "轮" ? "出门" : "回"} ${fmt(left)} ${unit}` : "今天的份用完了") : "没设上限";
   return `<article class="quota-card"><span>${esc(label)}</span><div><strong>${fmt(used)}</strong>${total > 0 ? `<small>/ ${fmt(total)}</small>` : ""}</div><div class="quota-bar"><i style="width:${percent}%"></i></div><p>${esc(foot)}</p></article>`;
+}
+
+function renderMemeRow() {
+  const [label, tone] = memeState(state.memes || {});
+  const count = (state.memes?.memes || []).length;
+  return monitorRow("学会的梗", tone === "green" ? `${count} 个` : label, "", tone !== "orange", "memes");
 }
 
 function monitorRow(label, value, detail, ok, target) {
@@ -2459,7 +2475,6 @@ function renderMemory() {
         </article>
       </aside>
     </section>
-    ${renderMemes()}
     ${renderConfigSection("记忆清理", "哪些记忆放多久删。删前会备份，看过的视频不会重看", ["MEMORY_LOW_SCORE_KEEP_DAYS", "MEMORY_LONG_TERM_KEEP_DAYS", "ENABLE_VIDEO_LONG_TERM_MEMORY", "VIDEO_MEMORY_DETAIL_DAYS", "VIDEO_MEMORY_FADE_DAYS", "VIDEO_LOW_SCORE_FORGET_BELOW", "VIDEO_LOW_SCORE_FORGET_DAYS"], "trash")}
     ${renderConfigSection("好感度与画像", "多少好感才记画像，每个等级怎么说话", ["ENABLE_AFFECTION", "ENABLE_MOOD", "PROFILE_AFFECTION_LINE", "AFFECTION_PROMPT_SPECIAL", "AFFECTION_PROMPT_CLOSE", "AFFECTION_PROMPT_FRIEND", "AFFECTION_PROMPT_NORMAL", "AFFECTION_PROMPT_STRANGER", "AFFECTION_PROMPT_COLD"], "heart")}
     ${renderConfigSection("看收藏夹修正画像", "每周看一次主人和好感高的人公开的收藏夹，更新画像", ["ENABLE_FAVORITE_PROFILE", "FAVORITE_PROFILE_DAY", "FAVORITE_PROFILE_MIN_LEVEL", "FAVORITE_PROFILE_FRIENDS_PER_WEEK"], "star")}
@@ -2470,14 +2485,25 @@ function renderMemory() {
     ${renderConfigSection("记忆隔离与隐私", "B站和 QQ 的记忆默认不相通；打开后也只把去掉隐私的讲给主人", ["MEMORY_ISOLATION_MODE", "ENABLE_PRIVACY_REDACTION", "MEMORY_BLOCKED_PREFIXES", "MEMORY_BLOCKED_KEYWORDS", "CROSS_PLATFORM_MEMORY_PROMPT"], "lock", m.isolation_mode === "safe_share" ? statusPill("已共享", "neutral") : statusPill("互不相通", "green"))}`;
 }
 
+function memeState(data) {
+  if (data.error) return ["没读出来", "orange", `读取失败：${data.error}`];
+  if (!currentValue("ENABLE_MEME_LEARNING")) return ["没开", "neutral", "打开下面的开关就开始学。"];
+  if (state.dirtyKeys.has("ENABLE_MEME_LEARNING")) return ["还没保存", "orange", "保存后开始学。"];
+  if (data.blocked) return ["学不了", "orange", "查意思要用联网搜索，现在没开或者没配好。"];
+  return ["在学", "green", data.last_run ? `上次查词：${data.last_run}` : "今晚第一次查词。"];
+}
+
 function renderMeme(item) {
-  const dates = [item.learned_at && `${item.learned_at} 学会`, item.last_seen && `最近见到 ${item.last_seen}`].filter(Boolean).join(" · ");
+  const dates = [item.learned_at && `${item.learned_at} 学会`, item.last_seen && `最近有人说是 ${item.last_seen}`].filter(Boolean).join("，");
   return `<article class="meme-item">
     <h3>${esc(item.word)}</h3>
-    <p>${esc(item.meaning)}</p>
-    ${item.origin ? `<small>出处：${esc(item.origin)}</small>` : ""}
-    ${item.seen ? `<small>原话：${esc(item.seen)}</small>` : ""}
-    ${dates ? `<small>${esc(dates)}</small>` : ""}
+    <div class="meme-copy">
+      <p>${esc(item.meaning)}</p>
+      ${item.origin ? `<p class="meme-origin">出处：${esc(item.origin)}</p>` : ""}
+      ${item.seen ? `<blockquote>${esc(item.seen)}</blockquote>` : ""}
+      ${dates ? `<small>${esc(dates)}</small>` : ""}
+    </div>
+    <button class="icon-button meme-delete" data-action="delete-meme" data-word="${esc(item.word)}" type="button" aria-label="删掉「${esc(item.word)}」" title="学错了就删掉">${icon("trash")}</button>
   </article>`;
 }
 
@@ -2485,15 +2511,27 @@ function renderMemes() {
   const data = state.memes || {};
   const items = data.memes || [];
   const pending = data.pending || [];
-  const note = data.error ? `梗没读出来：${data.error}`
-    : data.blocked ? `${data.blocked}。`
-    : items.length || pending.length ? "" : "还没学到。回复时遇到没看懂的词会先记下来。";
-  const subtitle = `没看懂的词晚上去查，${num(data.keep_days, 60)} 天没人说就忘掉${data.last_run ? `；上次查 ${data.last_run}` : ""}`;
-  return `<section class="card section-card meme-card">${sectionHead("学会的梗", subtitle, "star", statusPill(`${items.length} 个`, items.length ? "green" : "neutral"))}
-    ${hasKey("ENABLE_MEME_LEARNING") ? renderFields(["ENABLE_MEME_LEARNING"]) : ""}
-    ${note ? `<p class="meme-note">${esc(note)}</p>` : ""}
-    ${pending.length ? `<p class="meme-note">今晚要查：${pending.map((item) => `<span class="meme-word" title="${esc(item.seen)}">${esc(item.word)}</span>`).join("")}</p>` : ""}
-    ${items.length ? `<div class="meme-list">${items.map(renderMeme).join("")}</div>` : ""}</section>`;
+  const [label, tone, detail] = memeState(data);
+  const needSearch = label === "学不了";
+  const list = items.length ? `<div class="meme-list">${items.map(renderMeme).join("")}</div>`
+    : `<div class="meme-empty"><strong>还没学会哪个</strong><p>回评论、私信时碰到没看懂的词，会先记下来，晚上查到意思就出现在这里。</p></div>`;
+  return `${pageHead("MEMES", "学会的梗", "没看懂的词先记下来，晚上去查意思，下次有人再说就懂了。", button("刷新", "refresh-memes", "refresh"))}
+    <div class="meme-layout">
+      <section class="card meme-book"><h2>生词本<span>${items.length} 个</span></h2>${list}</section>
+      <aside class="meme-side">
+        <section class="card meme-panel">
+          <h2>学梗${statusPill(label, tone)}</h2>
+          <p>${esc(detail)}</p>
+          ${needSearch ? button("去配联网搜索", "open-web-search", "search") : ""}
+          ${hasKey("ENABLE_MEME_LEARNING") ? renderFields(["ENABLE_MEME_LEARNING"]) : ""}
+        </section>
+        <section class="card meme-panel">
+          <h2>今晚要查</h2>
+          ${pending.length ? `<ul class="meme-pending">${pending.map((item) => `<li><strong>${esc(item.word)}</strong>${item.seen ? `<span>${esc(item.seen)}</span>` : ""}</li>`).join("")}</ul>`
+    : `<p>没有等着查的词。</p>`}
+        </section>
+      </aside>
+    </div>`;
 }
 
 function renderMemoryCleanup() {
@@ -2648,13 +2686,13 @@ function renderBasics() {
     }).join("") || `<div class="card empty-search">${icon("search")}<strong>没有匹配的配置</strong><span>换一个关键词试试。</span></div>`}</div>`;
 }
 
-const ALL_CONFIG_GROUPS = ["账号与主人", "人设与模型", "评论回复", "回复筛选", "回复时查资料与记事", "私信", "主动看视频", "番剧", "发动态", "关注动态与特别关注", "日程与作息", "好感度与画像", "记忆清理", "工具调用", "分享解析", "给主人分享", "日报与周报", "性格演化", "联网搜索", "视觉模型", "图片生成", "记忆向量", "安全与隐私", "行为限流", "系统"];
+const ALL_CONFIG_GROUPS = ["账号与主人", "人设与模型", "评论回复", "回复筛选", "回复时查资料与记事", "私信", "主动看视频", "番剧", "发动态", "关注动态与特别关注", "日程与作息", "好感度与画像", "记忆清理", "工具调用", "分享解析", "给主人分享", "日报与周报", "性格演化", "学梗", "联网搜索", "视觉模型", "图片生成", "记忆向量", "安全与隐私", "行为限流", "系统"];
 
 const ALL_CONFIG_GROUP_ICONS = {
   "账号与主人": "user", "人设与模型": "heart", "评论回复": "message", "回复筛选": "star", "回复时查资料与记事": "search",
   "私信": "message", "主动看视频": "play", "番剧": "video", "发动态": "message", "关注动态与特别关注": "star",
   "日程与作息": "clock", "好感度与画像": "heart", "记忆清理": "trash", "工具调用": "controller", "分享解析": "arrow-right", "给主人分享": "heart",
-  "日报与周报": "calendar", "性格演化": "star", "联网搜索": "search", "视觉模型": "video", "图片生成": "sun",
+  "日报与周报": "calendar", "性格演化": "star", "学梗": "star", "联网搜索": "search", "视觉模型": "video", "图片生成": "sun",
   "记忆向量": "memory-card", "安全与隐私": "shield", "行为限流": "clock", "系统": "settings",
 };
 
@@ -2916,6 +2954,9 @@ async function handleAction(action, source = null) {
   if (action === "refresh") return refreshCurrent();
   if (action === "save") return saveDraft();
   if (action === "discard") return discardDraft();
+  if (action === "refresh-memes") return refreshAndRender("memes", "已刷新");
+  if (action === "delete-meme") return deleteMeme(source?.dataset.word || "");
+  if (action === "open-web-search") { state.settingsSearch = "WEB_SEARCH"; return navigate("basics"); }
   if (action === "refresh-memory") return refreshAndRender("memory", "记忆数据已刷新");
   if (action === "refresh-today") return refreshAndRender("today", "已刷新");
   if (action === "today-now") { state.todayDate = ""; return refreshAndRender("today", "回到今天"); }
@@ -3022,6 +3063,19 @@ async function deleteTodayComment(rpid) {
     toast("没有删掉", error.message || "请检查插件日志", "error");
   }
   await refreshAndRender("today");
+}
+
+async function deleteMeme(word) {
+  if (!word) return;
+  const ok = await confirmModal(`删掉「${word}」`, "学错了、不想让它记着就删。接下来 60 天不会再学这个词。", "删掉", true);
+  if (!ok) return;
+  try {
+    await apiPost("memes/delete", { word });
+    toast("删掉了");
+  } catch (error) {
+    toast("没有删掉", error.message || "请检查插件日志", "error");
+  }
+  await refreshAndRender("memes");
 }
 
 async function deleteTodayDynamic(ref) {

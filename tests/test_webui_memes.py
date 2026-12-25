@@ -3,6 +3,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
 from test_webui_interest import _install_astrbot_stub
 
@@ -36,6 +37,27 @@ class MemesTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([item["word"] for item in data["memes"]], ["新的", "旧的"])
         self.assertEqual(data["pending"], [{"word": "生词", "seen": "说了生词"}])
         self.assertEqual((data["blocked"], data["last_run"]), ("", "2026-12-21 03:05"))
+
+    async def test_wrong_word_can_be_deleted_and_is_not_learned_again(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        file = JsonFile(Path(folder.name) / "word_book.json")
+        file.write(STATE)
+        book = WordBook(file, lambda: ALL_ON)
+        host = types.SimpleNamespace(word_book=book, settings=ALL_ON, config={})
+
+        async def delete(word):
+            request = types.SimpleNamespace(json=AsyncMock(return_value={"word": word}))
+            with patch.object(memes, "request", request):
+                return await memes.handle_delete_meme(host)
+
+        for word in ("旧的", "生词"):
+            self.assertEqual((await delete(word))["status"], "ok")
+        self.assertEqual([item["word"] for item in book.state()["learned"]], ["新的"])
+        self.assertEqual(book.state()["pending"], [])
+        self.assertEqual(book.note(["旧的"], "又说旧的"), [])
+        for word in ("旧的", ""):
+            self.assertEqual((await delete(word))["status"], "error")
 
     async def test_empty(self):
         data = await self.fetch(state={})

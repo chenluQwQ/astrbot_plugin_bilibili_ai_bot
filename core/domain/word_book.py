@@ -159,6 +159,22 @@ class WordBook:
         self._change(edit)
         return len(moved)
 
+    def forget(self, word: Any, now: datetime | None = None) -> bool:
+        """主人删掉一个词（学错了，或者不想学）；``KEEP_DAYS`` 天内不再学它。返回原来有没有。"""
+        key = _key(word)
+        state = self.state()
+        if not any(_key(item["word"]) == key for item in [*state["learned"], *state["pending"]]):
+            return False
+        today = (now or datetime.now()).strftime("%Y-%m-%d")
+
+        def edit(state):
+            for name in ("learned", "pending"):
+                state[name] = [item for item in state[name] if _key(item["word"]) != key]
+            state["checked"][key] = today
+
+        self._change(edit)
+        return True
+
     def forget_stale(self, now: datetime | None = None) -> list[str]:
         """太久没人说的梗、太久以前查过的词都删掉；返回删了哪些梗。"""
         line = ((now or datetime.now()) - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")

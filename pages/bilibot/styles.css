@@ -1595,17 +1595,36 @@ button:disabled { cursor: wait; opacity: .58; transform: none !important; }
 .interest-config-layout { align-items: start; }
 .interest-config-layout .interest-snapshot { height: auto; }
 
-.meme-note { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
-.meme-word { display: inline-block; margin: 0 6px 4px 0; padding: 2px 8px; border-radius: 6px; color: var(--accent-strong); background: var(--accent-soft); }
-.meme-list { margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.meme-item { min-width: 0; padding: 12px 14px; display: grid; align-content: start; gap: 4px; border: 1px solid var(--line); border-radius: var(--radius-md); overflow-wrap: anywhere; }
-.meme-item h3 { margin: 0; color: var(--text-strong); font-size: 14.5px; }
-.meme-item p { margin: 0; color: var(--text); font-size: 13.5px; line-height: 1.55; }
-.meme-item small { color: var(--muted); font-size: 12.5px; }
+.meme-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.meme-book, .meme-panel { padding: 20px 24px; }
+.meme-book h2, .meme-panel h2 { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text-strong); font-size: 16px; font-weight: 650; }
+.meme-book h2 span { color: var(--muted); font-size: 13px; font-weight: 500; }
+.meme-side { min-width: 0; display: grid; gap: 16px; }
+.meme-panel p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.meme-panel > .button { margin-top: 12px; }
+.meme-item { padding: 18px 0; display: grid; grid-template-columns: minmax(84px, 168px) minmax(0, 1fr) auto; gap: 4px 20px; align-items: start; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.meme-item:last-child { padding-bottom: 0; border-bottom: 0; }
+.meme-item h3 { margin: 0; color: var(--accent-strong); font-size: 18px; font-weight: 650; line-height: 1.4; }
+.meme-copy { display: grid; gap: 6px; }
+.meme-copy p { margin: 0; font-size: 14px; line-height: 1.65; }
+.meme-copy .meme-origin, .meme-copy small { color: var(--muted); font-size: 12.5px; }
+.meme-copy blockquote { margin: 2px 0; padding: 7px 12px; border-radius: 4px 12px 12px 12px; background: var(--surface-muted); font-size: 13px; }
+.meme-delete { opacity: .55; }
+.meme-delete:hover, .meme-delete:focus-visible { opacity: 1; color: var(--red); }
+.meme-empty { padding: 44px 16px; text-align: center; }
+.meme-empty p { max-width: 360px; margin: 6px auto 0; color: var(--muted); font-size: 13px; }
+.meme-pending { margin: 10px 0 0; padding: 0; display: grid; gap: 10px; list-style: none; }
+.meme-pending strong { display: block; color: var(--text-strong); font-size: 14px; }
+.meme-pending span { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 
 @media (max-width: 680px) {
   .app-shell:not(.creator-mode) .content:has(> .card, > .bot-card) { gap: 12px; }
-  .meme-list { grid-template-columns: minmax(0, 1fr); }
+  .meme-layout { grid-template-columns: minmax(0, 1fr); }
+  .meme-side { order: -1; }
+  .meme-book, .meme-panel { padding: 16px; }
+  .meme-item { grid-template-columns: minmax(0, 1fr) auto; }
+  .meme-copy { grid-column: 1 / -1; }
+  .meme-delete { grid-column: 2; grid-row: 1; }
   .activity-panel, .security-hero { padding: 16px; }
   /* 功能卡片在手机上排成一行：图标、文字、开关，设置按钮在下面 */
   .capability-card { position: relative; padding: 12px 64px 12px 56px; }

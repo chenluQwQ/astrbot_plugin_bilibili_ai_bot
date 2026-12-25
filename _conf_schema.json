@@ -2199,7 +2199,7 @@
     "editor_theme": "vs-dark"
   },
   "ENABLE_MEME_LEARNING": {
-    "description": "【性格演化】学没看懂的梗",
+    "description": "【学梗】学没看懂的梗",
     "type": "bool",
     "default": false,
     "hint": "回复时没看懂的词先记下，每天最多 3 个，晚上联网查。是梗就记住意思，下次对方再说就能看懂；60 天没人说就忘掉。需要先配好联网搜索。"
