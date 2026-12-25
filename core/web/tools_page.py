@@ -38,7 +38,7 @@ BILI_WRITE_TOOLS = {
 
 BILI_PRIVATE_TOOLS = {
     "bili_recall", "recall_user", "recall_conversation", "recall_today", "recall_video",
-    "recall_dynamic", "recall_bangumi",
+    "recall_dynamic", "recall_bangumi", "bili_edit_profile",
 }
 
 

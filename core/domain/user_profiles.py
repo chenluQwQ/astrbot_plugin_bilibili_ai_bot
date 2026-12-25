@@ -280,6 +280,72 @@ class UserProfiles:
             self._file.update(change, {})
         return dropped[0]
 
+    def edit(self, mid, *, impression="", add_facts=(), remove_facts=(), add_tags=(), remove_tags=(), private=None) -> dict:
+        """主人叫改画像时用：印象整条换掉，事实和标签可加可删。返回实际改了什么。
+
+        ``private``：真的只记在私信那份（公开评论里看不到），假的记在公开评论那份（私信里也看得到）。
+        不说就跟着被改的那条走：删掉的、换掉的只在私信里，新写的也只在私信里，免得一改就能在公开评论里说出来。
+        要删的写原文，写其中一段也行，但只能对上一条；对不上或对上好几条的不删，放进 ``unmatched``。
+        条数满了挤掉的最早几条放进 ``pushed_out``。
+        """
+        uid = str(mid)
+        report = {"impression_before": "", "added": [], "removed": [], "unmatched": [], "pushed_out": [], "private": False}
+
+        def take_out(profile, field, scope_field, wanted):
+            scopes, out = profile[scope_field], []
+            for text in wanted:
+                items = [item for item in profile[field] if isinstance(item, str)]
+                hits = [text] if text in items else [item for item in items if text in item]
+                if len(hits) != 1:
+                    report["unmatched"].append(text)
+                    continue
+                profile[field].remove(hits[0])
+                out.append(scopes.pop(hits[0], "bili_comment"))
+                report["removed"].append(hits[0])
+            return out
+
+        def put_in(profile, field, scope_field, items, scope, keep):
+            for text in items:
+                if text in profile[field]:
+                    if private is None:
+                        continue  # 本来就有，没说要改归哪边就不动
+                else:
+                    profile[field].append(text)
+                    report["added"].append(text)
+                profile[scope_field][text] = scope
+            report["pushed_out"].extend(profile[field][:-keep])
+            profile[field] = profile[field][-keep:]
+            profile[scope_field] = {
+                text: profile[scope_field].get(text, "bili_comment") for text in profile[field] if isinstance(text, str)
+            }
+
+        def change(profiles):
+            if uid not in profiles and not (impression or add_facts or add_tags):
+                report["unmatched"].extend([*remove_facts, *remove_tags])
+                return
+            profile = deepcopy(normalize(profiles.get(uid)))
+            touched = take_out(profile, "facts", "fact_scopes", remove_facts)
+            touched += take_out(profile, "tags", "tag_scopes", remove_tags)
+            impressions = profile["impressions"]
+            if impression and str(impressions.get("bili_dm") or "").strip():
+                touched.append("bili_dm")
+            report["private"] = ("bili_dm" in touched) if private is None else bool(private)
+            scope = "bili_dm" if report["private"] else "bili_comment"
+            put_in(profile, "facts", "fact_scopes", add_facts, scope, 20)
+            put_in(profile, "tags", "tag_scopes", add_tags, scope, 10)
+            if impression:
+                # 私信里用的是最后一条看得到的印象，新写的放到最后；公开的一换，私信那条旧的也不留
+                replaced = [impressions.pop("bili_dm", "")]
+                if scope == "bili_comment":
+                    replaced.append(impressions.pop("bili_comment", ""))
+                report["impression_before"] = "；".join(str(text) for text in replaced if text)
+                impressions[scope] = impression
+                profile["impression"] = impression
+            profiles[uid] = profile
+
+        self._file.update(change, {})
+        return report
+
     def link_video(self, user_id, username, bvid, title="", relation="uploaded_by"):
         """主动看片时把视频挂到 UP 主（或相关用户）的画像上。"""
         if str(user_id or "").strip() in {"", "0"} or not bvid:
