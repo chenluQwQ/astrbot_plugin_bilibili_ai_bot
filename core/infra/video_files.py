@@ -157,6 +157,19 @@ class VideoFiles:
             "worst[ext=mp4][vcodec!=none]/worst[vcodec!=none]",
         ])
         return formats
+
+    def _download_plan(self, max_height, prefer_high):
+        """依次试的格式，和每次都带上的排序参数。
+
+        平时看片用不着清楚，从最低一档往上试。``prefer_high``（发到 QQ 用）先试不超过 ``max_height`` 的最高一档，
+        不成再照平时的顺序兜底。``res`` 按短边算，竖屏的 720x1280 也算 720p。
+        """
+        formats = self._format_fallbacks(max_height)
+        if not prefer_high:
+            return formats, []
+        best = "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best"
+        return [best, *formats], ["--format-sort", f"res:{max_height}"]
+
     _VIDEO_FILE_EXTS = {".mp4", ".mkv", ".webm", ".mov"}
     _AUDIO_FILE_EXTS = {".m4a", ".mp3", ".aac", ".opus", ".flac", ".wav"}
     _VIDEO_DOWNLOAD_FORMAT_TIMEOUT = 120
@@ -195,30 +208,34 @@ class VideoFiles:
         candidates.sort(reverse=True)
         return candidates[0][2]
 
-    async def _download_video(self, bvid, max_height=480, *, output_dir=None, duration=None):
+    async def _download_video(self, bvid, max_height=480, *, output_dir=None, duration=None, prefer_high=False):
         """拿一份视频文件，放在 ``output_dir``（默认临时目录）。这份归调用方，用完自己删。
 
         一天内下过的直接用留着的那份；同一个视频同时只下一次，后来的等它下完。
-        不按清晰度分开留：每次都从最低一档往上试（见 ``_format_fallbacks``），留下的就是能下到的最低一档。
+        ``prefer_high``：要不超过 ``max_height`` 的最高一档，按清晰度单独留一份；平时看片哪份都能用。
         """
         set_call_diagnostic()
+        prefer_high = prefer_high and max_height > 360  # 360p 本来就是平时下的那一档，共用一份
+        quality = f"_{max_height}p" if prefer_high else ""
         lock = self._download_locks.get(bvid)
         if lock is None:
             lock = self._download_locks[bvid] = asyncio.Lock()
         async with lock:
             keep_dir = os.path.join(TEMP_VIDEO_DIR, KEPT_VIDEO_DIR)
             drop_old_kept_videos(TEMP_VIDEO_DIR)
-            kept = self._kept_video(bvid)
+            kept = self._kept_video(bvid, quality)
             if kept:
                 logger.info(f"[BiliBot] 这个视频刚下载过({bvid})，直接用留着的文件")
             try:
                 if not kept:
                     os.makedirs(keep_dir, exist_ok=True)
                     try:
-                        fetched = await self._fetch_video(bvid, max_height, output_dir=keep_dir, duration=duration)
+                        fetched = await self._fetch_video(
+                            bvid, max_height, output_dir=keep_dir, duration=duration, prefer_high=prefer_high)
                         if not fetched:
                             return None
-                        kept = os.path.join(keep_dir, f"{KEPT_VIDEO_PREFIX}{bvid}{os.path.splitext(fetched)[1].lower()}")
+                        ext = os.path.splitext(fetched)[1].lower()
+                        kept = os.path.join(keep_dir, f"{KEPT_VIDEO_PREFIX}{bvid}{quality}{ext}")
                         os.replace(fetched, kept)
                         # yt-dlp 会把修改时间写成视频发布的时间，改成现在，过期才算得对
                         os.utime(kept)
@@ -238,14 +255,21 @@ class VideoFiles:
             drop_old_kept_videos(TEMP_VIDEO_DIR)
             return target
 
-    def _kept_video(self, bvid):
-        for ext in sorted(self._VIDEO_FILE_EXTS):
-            path = os.path.join(TEMP_VIDEO_DIR, KEPT_VIDEO_DIR, f"{KEPT_VIDEO_PREFIX}{bvid}{ext}")
-            if os.path.isfile(path):
-                return path
+    def _kept_video(self, bvid, quality=""):
+        """留着的那份。要清楚的（``quality`` 如 ``_720p``）只认同一档；平时的先用最小那份，没有就用清楚的。"""
+        keep_dir = os.path.join(TEMP_VIDEO_DIR, KEPT_VIDEO_DIR)
+        stem = f"{KEPT_VIDEO_PREFIX}{bvid}"
+        try:
+            names = sorted(os.listdir(keep_dir), key=len)
+        except OSError:
+            return None
+        for name in names:
+            base, ext = os.path.splitext(name)
+            if ext in self._VIDEO_FILE_EXTS and (base == stem + quality or not quality and base.startswith(f"{stem}_")):
+                return os.path.join(keep_dir, name)
         return None
 
-    async def _fetch_video(self, bvid, max_height=480, *, output_dir=None, duration=None):
+    async def _fetch_video(self, bvid, max_height=480, *, output_dir=None, duration=None, prefer_high=False):
         """真去下载。文件都用 bvid 开头、下之前会清掉同名残留，所以只给 ``_download_video`` 在锁里用。"""
         set_call_diagnostic()
         timeout = self._video_download_timeout(duration)
@@ -281,10 +305,10 @@ class VideoFiles:
         try:
             if try_mirror and time.monotonic() < getattr(self, "_mirror_until", 0.0):
                 try_mirror = False  # 先走过镜像了，直连也失败的话不再探第二次
-                fp = await self._download_from_mirror(bvid, max_height, cookie_file, output_dir, duration)
+                fp = await self._download_from_mirror(bvid, max_height, cookie_file, output_dir, duration, prefer_high)
                 if fp:
                     return fp
-            formats = self._format_fallbacks(max_height)
+            formats, sort_args = self._download_plan(max_height, prefer_high)
             total_formats = len(formats)
             timeout_count = 0
             idx = 0
@@ -299,7 +323,7 @@ class VideoFiles:
                 )
                 code, _, stderr = await self._run_process(
                     "yt-dlp", "-o", output_template,
-                    "--format", fmt,
+                    "--format", fmt, *sort_args,
                     "--no-playlist", "--merge-output-format", "mp4", "--remux-video", "mp4",
                     "--cookies", cookie_file,
                     "--add-header", "Referer: https://www.bilibili.com",
@@ -351,7 +375,7 @@ class VideoFiles:
                 )
                 idx += 1
             if try_mirror:
-                fp = await self._download_from_mirror(bvid, max_height, cookie_file, output_dir, duration)
+                fp = await self._download_from_mirror(bvid, max_height, cookie_file, output_dir, duration, prefer_high)
                 if fp:
                     return fp
         finally:
@@ -364,17 +388,19 @@ class VideoFiles:
         logger.warning(f"[BiliBot] 视频下载全部失败({bvid}): {safe_detail(last_err, self.config)}")
         return None
 
-    async def _download_from_mirror(self, bvid, max_height, cookie_file, output_dir, duration):
+    async def _download_from_mirror(self, bvid, max_height, cookie_file, output_dir, duration, prefer_high=False):
         """探线路、必要时换镜像下载。下到了就记住一小时内先走镜像；没下到就清掉这个记号。"""
         try:
-            fp = await self._download_via_mirror(bvid, max_height, cookie_file, output_dir=output_dir, duration=duration)
+            fp = await self._download_via_mirror(
+                bvid, max_height, cookie_file, output_dir=output_dir, duration=duration, prefer_high=prefer_high)
         except Exception as exc:
             logger.info(f"[BiliBot] 换镜像下载出错({bvid}): {exception_detail(exc, self.config)[:120]}")
             fp = None
         self._mirror_until = time.monotonic() + _CDN_MIRROR_STICKY_SECONDS if fp else 0.0
         return fp
 
-    async def _download_via_mirror(self, bvid, max_height, cookie_file, *, output_dir=None, duration=None):
+    async def _download_via_mirror(self, bvid, max_height, cookie_file, *, output_dir=None, duration=None,
+                                   prefer_high=False):
         """原线路有一个连得上就返回 None（不是线路的问题）；都连不上才换成能连上的镜像域名下载。"""
         download_dir = output_dir or TEMP_VIDEO_DIR
         # 不用 bvid 开头：_cleanup_partial_downloads 会删掉 bvid 开头的文件
@@ -416,7 +442,7 @@ class VideoFiles:
             logger.info(f"[BiliBot] 视频线路连不上({bvid})，改走 {mirror}")
             output_template = os.path.join(download_dir, f"{bvid}.%(ext)s")
             timeout = self._video_download_timeout(duration)
-            formats = self._format_fallbacks(max_height)
+            formats, sort_args = self._download_plan(max_height, prefer_high)
             total_formats = len(formats)
             timeout_count = 0
             idx = 0
@@ -426,7 +452,7 @@ class VideoFiles:
                 code, _, stderr = await self._run_process(
                     "yt-dlp", "--load-info-json", info_file,
                     "-o", output_template,
-                    "--format", fmt,
+                    "--format", fmt, *sort_args,
                     "--no-playlist", "--merge-output-format", "mp4", "--remux-video", "mp4",
                     "--limit-rate", "2M",
                     timeout=timeout,

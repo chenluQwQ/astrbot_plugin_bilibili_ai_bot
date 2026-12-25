@@ -10,6 +10,8 @@ from ..infra.host_view import HostView
 from ..video_timeline import WATCH_TEXT_MAX, watch_digest
 
 _UNWATCHED_BASES = frozenset({"metadata", "seen_only", "summary_failed"})
+# QQ 里叫看的（工具）、QQ 里分享的
+_QQ_SOURCES = frozenset({"tool_watch", "qq_share"})
 
 
 class WatchOnRequest(HostView):
@@ -109,6 +111,12 @@ class WatchOnRequest(HostView):
                     }
                 logger.info(f"[BiliBot] 🎬 开始观看私信分享视频：《{vi.get('title', '')}》")
                 analysis_info["_force_rewatch"] = force_rewatch or removed_bad_cache
+                if (
+                    memory_source in _QQ_SOURCES
+                    and self.settings.get("ENABLE_BILI_SHARE_PARSE")
+                    and self.settings.get("BILI_SHARE_PARSE_SEND_VIDEO")
+                ):
+                    analysis_info["_share_height"] = max(144, int(self.settings.get("BILI_SHARE_PARSE_VIDEO_MAX_HEIGHT")))
                 video_description = self.video_watch._clip_media_text(
                     await self.video_watch._analyze_video_with_vision(analysis_info), WATCH_TEXT_MAX
                 )
