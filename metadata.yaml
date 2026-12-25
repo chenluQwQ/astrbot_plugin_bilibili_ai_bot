@@ -1,11 +1,12 @@
 name: astrbot_plugin_bilibili_ai_bot
 display_name: B站 AI Bot
-short_desc: 让 AI 角色在 B站有自己的一天：看视频、回评论私信、发动态
+short_desc: 让 AI 角色在 B站过自己的日子：刷视频、追番、回评论、发动态
 desc: |
-  让 AI 角色在 B站有自己的一天：睡醒排日程，刷视频（看画面也听声音）、写观后感，回评论和私信，发动态，夜里整理记忆。
-  记得看过什么、和谁聊过什么，对不同的人有不同的好感度。QQ 里也能和它聊B站的事、叫它看视频。
-  自带网页管理页：今天做了什么、记忆、配置都在里面。
-version: 2.3.8
+  给你的 AI 角色一个 B站账号，让它自己过日子。
+  它会排好自己的一天：刷视频、追番，看完写几句感想，喜欢的就点赞、评论。有人找它，它回评论和私信；有想说的，就发条动态。看视频既看画面，也听声音。
+  它记得看过什么、和谁聊过什么，跟熟人说话会不一样。在 QQ 里可以和它聊 B站的事，叫它去看某个视频，或者让它把视频发过来。
+  做哪些事、一天做几次，都在网页管理页里设置，它今天做了什么也在那里看。
+version: 2.3.9
 author: chenluQwQ,claude
 repo: https://github.com/chenluQwQ/astrbot_plugin_bilibili_ai_bot
 category: integration
