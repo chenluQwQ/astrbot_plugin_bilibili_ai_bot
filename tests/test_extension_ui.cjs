@@ -123,6 +123,23 @@ test('learned memes and waiting words are shown, escaped, and say why nothing is
   assert.match(render(), /读取失败：&lt;i&gt;x/);
 });
 
+test('recent taste shows scores and words, escaped, and explains empty or failed reads', () => {
+  const { context, api } = loadUI();
+  const render = () => vm.runInContext('renderRecentTaste()', context);
+  api.state.interest = { window_days: 7, watched: 4, scored: 3, partitions: [{ name: '<b>动画</b>', count: 2, average: 8.5 }], ups: [],
+    signals: [{ type: '人物', value: '<i>灯塔</i>', tendency: 'like', count: 2 }], settled: [{ type: '主题', value: '海', polarity: 'fatigue', stage: 'stable' }], searched: [{ word: '潮汐', count: 2 }] };
+  const html = render();
+  assert.match(html, /看了 4 个视频，给 3 个打了分/);
+  assert.match(html, /width:85%/);
+  assert.match(html, /&lt;b&gt;动画/);
+  assert.doesNotMatch(html, /<b>动画|<i>灯塔/);
+  assert.match(html, /看腻了 · 主题 · 一直这样/);
+  api.state.interest = {};
+  assert.match(render(), /还没看过视频/);
+  api.state.interest = { error: '<i>x</i>' };
+  assert.match(render(), /没读出来：&lt;i&gt;x/);
+});
+
 test('overview lists what was done today, newest first, escaped and without deleted posts', () => {
   const { context, api } = loadUI();
   const render = () => vm.runInContext('renderTodayBrief()', context);

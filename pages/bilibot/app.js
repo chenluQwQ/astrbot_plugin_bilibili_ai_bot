@@ -79,7 +79,7 @@ const NAV_ITEMS = [
   ["interaction", "message", "回复与互动", "评论、私信和视频分享"],
   ["autonomy", "clock", "主动与作息", "自己做的事和每天的日程"],
   ["memory", "memory-card", "记忆与关系", "记得的事、认识的人"],
-  ["memes", "star", "学会的梗", "没看懂的词和查到的意思"],
+  ["taste", "star", "兴趣与梗", "最近爱看什么、学会了哪些词"],
   ["security", "controller", "工具与安全", "能用的工具、安全和限流"],
   ["account", "user", "账号连接", "登录账号、填主人"],
   ["basics", "settings", "基础设置", "人设和模型"],
@@ -127,7 +127,7 @@ const PAGE_KEYS = {
     "FIXED_PROACTIVE_WINDOWS", "FIXED_PROACTIVE_TIMES",
     "FIXED_DYNAMIC_TIMES", "FIXED_DYNAMIC_WATCH_TIMES", "FIXED_BANGUMI_TIMES", "FIXED_SPECIAL_FOLLOW_TIMES",
   ],
-  memes: ["ENABLE_MEME_LEARNING"],
+  taste: ["ENABLE_MEME_LEARNING"],
   memory: [
     "ENABLE_AFFECTION", "ENABLE_MOOD", "PROFILE_AFFECTION_LINE", "ENABLE_FAVORITE_PROFILE", "FAVORITE_PROFILE_DAY",
     "FAVORITE_PROFILE_MIN_LEVEL", "FAVORITE_PROFILE_FRIENDS_PER_WEEK", "AFFECTION_PROMPT_SPECIAL", "AFFECTION_PROMPT_CLOSE",
@@ -357,7 +357,12 @@ function buildMock() {
       { word: "另一个梗", meaning: "第二个梗的意思", origin: "", seen: "另一句原话", learned_at: "2026-07-06", last_seen: "2026-07-20" },
     ] },
     interest: {
-      report: "兴趣预览：暂无真实运行数据；请连接插件后查看。",
+      window_days: 7, watched: 23, scored: 21,
+      partitions: [{ name: "动画", count: 8, average: 8.4 }, { name: "科普", count: 5, average: 7.6 }, { name: "音乐", count: 4, average: 7 }, { name: "生活", count: 3, average: 5.7 }, { name: "带货", count: 1, average: 3 }],
+      ups: [{ name: "示例UP", count: 4, average: 8.5 }, { name: "示例UP2", count: 3, average: 7.3 }, { name: "一个名字特别特别长的示例UP主", count: 1, average: 6 }],
+      signals: [{ type: "主题", value: "潮汐", tendency: "like", count: 3 }, { type: "作品", value: "示例番剧", tendency: "curious", count: 2 }, { type: "主题", value: "开箱", tendency: "dislike", count: 2 }],
+      settled: [{ type: "分区", value: "动画", polarity: "like", stage: "stable", count: 12, weeks: 4 }, { type: "主题", value: "海边", polarity: "like", stage: "recent", count: 4, weeks: 1 }, { type: "主题", value: "标题党", polarity: "fatigue", stage: "candidate", count: 2, weeks: 1 }],
+      searched: [{ word: "潮汐表怎么看", count: 2 }, { word: "示例番剧 解析", count: 1 }],
       updated_at: "", source: "demo", cached: false, stale: false, read_only: true,
     },
     profiles: [
@@ -817,6 +822,10 @@ async function loadBase() {
   renderSidebar();
 }
 
+async function fetchInterest() {
+  return await apiGet("interest/status").catch((error) => ({ error: error.message || "读取失败" })) || {};
+}
+
 async function fetchMemes() {
   return await apiGet("memes").catch((error) => ({ error: error.message || "读取失败" })) || {};
 }
@@ -847,8 +856,8 @@ async function refreshPageData(page) {
     state.memory = memory || {};
     state.memoryCleanup = cleanup || {};
     state.profiles = Array.isArray(profiles) ? profiles : [];
-  } else if (page === "memes") {
-    state.memes = await fetchMemes();
+  } else if (page === "taste") {
+    [state.interest, state.memes] = await Promise.all([fetchInterest(), fetchMemes()]);
   } else if (page === "security") {
     const [security, availableTools] = await Promise.all([apiGet("security/stats"), apiGet("tools/available")]);
     state.security = security || {};
@@ -859,16 +868,7 @@ async function refreshPageData(page) {
   } else if (page === "account") {
     state.account = await apiGet("account/info") || {};
   } else if (page === "interaction") {
-    const [stats, interest] = await Promise.all([
-      apiGet("stats"),
-      apiGet("interest/status").catch((error) => ({
-        ...(state.interest || {}),
-        error: error.message || "兴趣状态暂时无法读取",
-        stale: true,
-      })),
-    ]);
-    state.stats = stats || {};
-    state.interest = interest || {};
+    state.stats = await apiGet("stats") || {};
   } else if (page === "basics") {
     state.cache = await apiGet("cache/stats") || {};
   }
@@ -1074,6 +1074,7 @@ const OPTION_LABELS = {
 // 管理页里的说明换成人话：schema 的 hint 是给 AstrBot 原生面板看的，那边下拉框显示原始值，
 // 所以写着「off=关闭」；这里下拉框已经是中文了，再写一遍反而乱。
 const UI_COPY = {
+  ENABLE_INTEREST_BASED_REPLY: { hint: "先去掉广告、复读和没内容的，再由模型挑值得回的。关掉后只做第一步" },
   ABUSE_ALERT_MODE: { label: "恶意评论时通知主人", hint: "用 QQ 私信告诉你。「再用模型确认」更准，但每次多调一次模型" },
   ABUSE_ALERT_QQ_UMO: { label: "接收通知的 QQ 私聊", hint: "格式 平台:FriendMessage:QQ号，例如 default:FriendMessage:123456789。可以在 AstrBot 日志里找到" },
   ABUSE_ALERT_SCORE_THRESHOLD: { label: "多恶意才通知", hint: "单条评论扣好感到这个数或更低时通知。-3 是不友善就通知，-5 是只有辱骂才通知" },
@@ -1561,7 +1562,7 @@ function renderPage(page) {
     interaction: renderInteraction,
     autonomy: renderAutonomy,
     memory: renderMemory,
-    memes: renderMemes,
+    taste: renderTaste,
     security: renderSecurity,
     account: renderAccount,
     basics: renderBasics,
@@ -1865,7 +1866,7 @@ function quotaCard(label, used, total, unit) {
 function renderMemeRow() {
   const [label, tone] = memeState(state.memes || {});
   const count = (state.memes?.memes || []).length;
-  return monitorRow("学会的梗", tone === "green" ? `${count} 个` : label, "", tone !== "orange", "memes");
+  return monitorRow("学会的梗", tone === "green" ? `${count} 个` : label, "", tone !== "orange", "taste");
 }
 
 function monitorRow(label, value, detail, ok, target) {
@@ -1873,72 +1874,10 @@ function monitorRow(label, value, detail, ok, target) {
 }
 
 
-function parseInterestReport(report) {
-  const lines = String(report || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const statsLine = lines.find((line) => line.startsWith("统计窗口：")) || "";
-  const stats = statsLine.replace(/^统计窗口：/, "").split("｜").filter(Boolean);
-  const sections = [];
-  let current = null;
-  let note = "";
-  lines.forEach((line) => {
-    const heading = line.match(/^【(.+)】$/);
-    if (heading) {
-      current = { title: heading[1], items: [] };
-      sections.push(current);
-      return;
-    }
-    if (line.startsWith("说明：")) {
-      note = line;
-      current = null;
-      return;
-    }
-    if (current) current.items.push(line.replace(/^[·•-]\s*/, ""));
-  });
-  return { stats, sections, note };
-}
-
-function renderInterestSnapshot() {
-  const snapshot = state.interest || {};
-  const parsed = parseInterestReport(snapshot.report);
-  const sourceLabel = snapshot.stale ? "安全回退" : snapshot.cached ? "30 秒缓存" : "刚刚同步";
-  const sourceTone = snapshot.stale ? "orange" : snapshot.cached ? "violet" : "green";
-  if (!parsed.stats.length && !parsed.sections.length) {
-    return `<p class="interest-missing">最近的视频兴趣没读出来：${esc(snapshot.error || "还没有数据")}。不影响回复和看视频。</p>`;
-  }
-  return `<div class="interest-snapshot">
-    <div class="interest-snapshot-head">
-      <div><strong>最近的视频兴趣</strong><span>从看过的视频里学来的</span></div>
-      ${statusPill(sourceLabel, sourceTone)}
-    </div>
-    <div class="interest-stat-row">${parsed.stats.map((item) => `<span>${esc(item)}</span>`).join("")}</div>
-    <div class="interest-insight-grid">${parsed.sections.map((section) => `<article><strong>${esc(section.title)}</strong><div>${section.items.length ? section.items.map((item) => `<p>${esc(item)}</p>`).join("") : `<p>暂无数据</p>`}</div></article>`).join("")}</div>
-    <div class="interest-snapshot-foot"><span>${icon("shield")}这里只能看，不能改</span><small>${esc(parsed.note || "反复喜欢的内容才会多看。")}${snapshot.updated_at ? ` · 更新于 ${esc(snapshot.updated_at)}` : ""}</small></div>
-  </div>`;
-}
-
-function renderInterestConfigSection() {
-  const keys = ["FILTER_LOW_VALUE_MESSAGES", "FILTER_DUPLICATE_MESSAGES", "FILTER_AD_MESSAGES", "INTEREST_APPLY_TO_PRIVATE", "INTEREST_SELECTION_PROMPT"].filter(hasKey);
-  if (!keys.length) return "";
-  const { stats, sections } = parseInterestReport(state.interest?.report);
-  return `<section class="card section-card interest-config-card">
-    ${sectionHead("回复筛选", "哪些评论和私信不回")}
-    <div class="interest-config-layout ${stats.length || sections.length ? "" : "is-single"}">
-      <div class="interest-config-controls">
-        <div class="interest-selector-row">
-          <div><strong>按兴趣挑选要回复的消息</strong><p>先去掉广告、复读和没内容的，再由模型挑值得回的。关掉后只做第一步。</p></div>
-          ${hasKey("ENABLE_INTEREST_BASED_REPLY") ? renderControl("ENABLE_INTEREST_BASED_REPLY", state.schema.ENABLE_INTEREST_BASED_REPLY) : ""}
-        </div>
-        ${renderFields(keys)}
-      </div>
-      <div class="interest-config-observation">${renderInterestSnapshot()}</div>
-    </div>
-  </section>`;
-}
-
 function renderInteraction() {
   return `${pageHead("INTERACTION", "回复与互动", "评论和私信怎么回，QQ 里的视频分享怎么解析。", statusPill(`${fmt(state.stats.filtered_today)} 条已过滤`, "green"))}
     ${renderConfigSection("评论回复", "回不回、多久回一次、怎么回", ["ENABLE_REPLY", "REPLY_PROBABILITY_PERCENT", "REPLY_COOLDOWN", "POLL_INTERVAL", "REPLY_ALWAYS_UIDS", "REPLY_OWN_CONTENT_ALWAYS", "ENABLE_SIMILAR_SKIP", "REPLY_SIMILARITY_PERCENT", "ENABLE_BILI_EMOTES", "CUSTOM_REPLY_INSTRUCTION"])}
-    ${renderInterestConfigSection()}
+    ${renderConfigSection("回复筛选", "哪些评论和私信不回", ["ENABLE_INTEREST_BASED_REPLY", "FILTER_LOW_VALUE_MESSAGES", "FILTER_DUPLICATE_MESSAGES", "FILTER_AD_MESSAGES", "INTEREST_APPLY_TO_PRIVATE", "INTEREST_SELECTION_PROMPT"])}
     ${renderConfigSection("回复前查资料", "回评论前先搜索、看视频资料。能用的工具在「工具与安全」页选。/bili测试查询 BV号 试一次（不发评论），/bili日志 查询 看记录", ["COMMENT_CONTEXT_ENABLED", "COMMENT_CONTEXT_MAX_CALLS", "COMMENT_WATCH_VIDEO_DAILY_LIMIT"])}
     <div class="two-column">
       ${renderConfigSection("私信回复", "回复谁、怎么回", ["ENABLE_PRIVATE_MESSAGES", "PRIVATE_MESSAGE_REPLY_SCOPE", "PRIVATE_MESSAGE_REPLY_WHITELIST_UIDS", "PRIVATE_MESSAGE_AUTO_REPLY", "ENABLE_PRIVATE_PSEUDO_STREAM", "CUSTOM_PRIVATE_MESSAGE_INSTRUCTION"])}
@@ -2532,6 +2471,48 @@ function renderMeme(item) {
   </article>`;
 }
 
+function scoreTone(average) {
+  return average >= 7 ? ["like", "偏喜欢"] : average <= 4 ? ["dislike", "不太喜欢"] : ["meh", "一般"];
+}
+
+// 一行一个：名字、平均分的长条、分数、看了几个
+function renderScoreRows(items, empty) {
+  if (!items?.length) return `<p class="taste-none">${esc(empty)}</p>`;
+  return `<ul class="score-rows">${items.map((item) => {
+    const [tone, label] = scoreTone(num(item.average));
+    return `<li class="is-${tone}" title="${esc(`${item.name}：看了 ${fmt(item.count)} 个，平均 ${num(item.average).toFixed(1)} 分，${label}`)}"><span>${esc(item.name)}</span><i><b style="width:${clamp(num(item.average) * 10, 0, 100)}%"></b></i><strong>${num(item.average).toFixed(1)}</strong><small>${fmt(item.count)} 个</small></li>`;
+  }).join("")}</ul>`;
+}
+
+const TENDENCY_LABELS = { like: "喜欢", curious: "好奇", dislike: "不喜欢", fatigue: "看腻了" };
+const STAGE_LABELS = { stable: "一直这样", recent: "最近这样", candidate: "还在观察" };
+
+function renderTasteWords(items, empty, note) {
+  if (!items?.length) return `<p class="taste-none">${esc(empty)}</p>`;
+  return `<ul class="taste-words">${items.map((item) => {
+    const tendency = item.tendency || item.polarity;
+    return `<li class="is-${tendency === "fatigue" ? "dislike" : esc(tendency)}"><strong>${esc(item.value)}</strong><span>${esc([TENDENCY_LABELS[tendency], item.type, note(item)].filter(Boolean).join(" · "))}</span></li>`;
+  }).join("")}</ul>`;
+}
+
+function renderRecentTaste() {
+  const data = state.interest || {};
+  if (data.error) return `<section class="card section-card">${sectionHead("最近的口味")}<p class="taste-none">没读出来：${esc(data.error)}。不影响看视频和回复。</p></section>`;
+  const days = fmt(data.window_days || 7);
+  const subtitle = num(data.watched) ? `最近 ${days} 天看了 ${fmt(data.watched)} 个视频，给 ${fmt(data.scored)} 个打了分` : `最近 ${days} 天还没看过视频`;
+  const searched = data.searched || [];
+  return `<section class="card section-card taste-card">
+    ${sectionHead("最近的口味", subtitle, data.stale ? statusPill("刚才没读到，这是之前的", "orange") : "")}
+    <div class="taste-grid">
+      <div><h3>常看的分区</h3>${renderScoreRows(data.partitions, "打过分的视频多了才有。")}</div>
+      <div><h3>常看的 UP</h3>${renderScoreRows(data.ups, "打过分的视频多了才有。")}</div>
+      <div><h3>最近留意的</h3>${renderTasteWords(data.signals, "看视频时还没特别留意什么。", (item) => `${fmt(item.count)} 次`)}</div>
+      <div><h3>记住的喜好</h3>${renderTasteWords(data.settled, "同一样东西反复遇到才会记在这里。", (item) => STAGE_LABELS[item.stage])}</div>
+    </div>
+    ${searched.length ? `<p class="taste-searched"><span>最近搜过</span>${searched.map((item) => `<b>${esc(item.word)}${num(item.count) > 1 ? `<small>${fmt(item.count)} 次</small>` : ""}</b>`).join("")}</p>` : ""}
+  </section>`;
+}
+
 function renderMemes() {
   const data = state.memes || {};
   const items = data.memes || [];
@@ -2540,9 +2521,8 @@ function renderMemes() {
   const needSearch = label === "学不了";
   const list = items.length ? `<div class="meme-list">${items.map(renderMeme).join("")}</div>`
     : `<div class="meme-empty"><strong>还没学会哪个</strong><p>回评论、私信时碰到没看懂的词，会先记下来，晚上查到意思就出现在这里。</p></div>`;
-  return `${pageHead("MEMES", "学会的梗", "没看懂的词先记下来，晚上去查意思，下次有人再说就懂了。", button("刷新", "refresh-memes", "refresh"))}
-    <div class="meme-layout">
-      <section class="card meme-book"><h2>生词本<span>${items.length} 个</span></h2>${list}</section>
+  return `<div class="meme-layout">
+      <section class="card meme-book"><h2>学会的梗<span>${items.length} 个</span></h2>${list}</section>
       <aside class="meme-side">
         <section class="card meme-panel">
           <h2>学梗${statusPill(label, tone)}</h2>
@@ -2557,6 +2537,12 @@ function renderMemes() {
         </section>
       </aside>
     </div>`;
+}
+
+function renderTaste() {
+  return `${pageHead("TASTE", "兴趣与梗", "最近爱看什么，学会了哪些词。", button("刷新", "refresh-taste", "refresh"))}
+    ${renderRecentTaste()}
+    ${renderMemes()}`;
 }
 
 function renderMemoryCleanup() {
@@ -2975,7 +2961,7 @@ async function handleAction(action, source = null) {
   if (action === "refresh") return refreshCurrent();
   if (action === "save") return saveDraft();
   if (action === "discard") return discardDraft();
-  if (action === "refresh-memes") return refreshAndRender("memes", "已刷新");
+  if (action === "refresh-taste") return refreshAndRender("taste", "已刷新");
   if (action === "delete-meme") return deleteMeme(source?.dataset.word || "");
   if (action === "open-web-search") { state.settingsSearch = "WEB_SEARCH"; return navigate("basics"); }
   if (action === "refresh-memory") return refreshAndRender("memory", "记忆数据已刷新");
@@ -3096,7 +3082,7 @@ async function deleteMeme(word) {
   } catch (error) {
     toast("没有删掉", error.message || "请检查插件日志", "error");
   }
-  await refreshAndRender("memes");
+  await refreshAndRender("taste");
 }
 
 async function deleteTodayDynamic(ref) {

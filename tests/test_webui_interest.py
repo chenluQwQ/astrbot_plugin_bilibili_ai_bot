@@ -77,9 +77,9 @@ class _Plugin(BaseParts):
             "current": [{"signal_type": "topic", "value": "本地副本", "stage": "candidate"}]
         }
 
-    def _format_interest_report(self, *, lifecycle_items=None):
+    def interest_data(self, *, lifecycle_items=None):
         value = (lifecycle_items or [{}])[0].get("value", "暂无")
-        return f"🎯 BiliBot 视频兴趣\n【已沉淀偏好】\n  · {value}"
+        return {"window_days": 7, "ups": [{"name": "某\x00UP", "average": 7.6666}], "settled": [{"value": value}]}
 
 
 class WebInterestTests(unittest.IsolatedAsyncioTestCase):
@@ -95,6 +95,7 @@ class WebInterestTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(first["cached"])
         self.assertTrue(second["cached"])
         self.assertTrue(second["read_only"])
+        self.assertEqual(first["ups"], [{"name": "某UP", "average": 7.7}])
 
     async def test_repeated_database_failure_opens_gentle_breaker(self):
         store = _PreferenceStore(fail=True)
@@ -103,13 +104,13 @@ class WebInterestTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(interest, "WEB_INTEREST_CACHE_TTL_SECONDS", 0):
             for _ in range(interest.WEB_INTEREST_BREAKER_THRESHOLD):
                 result = await interest._get_web_interest_payload(plugin)
-                self.assertIn("本地副本", result["report"])
+                self.assertEqual(result["settled"], [{"value": "本地副本"}])
             breaker_result = await interest._get_web_interest_payload(plugin)
 
         self.assertEqual(store.calls, interest.WEB_INTEREST_BREAKER_THRESHOLD)
         self.assertEqual(breaker_result["source"], "circuit_fallback")
         self.assertTrue(breaker_result["stale"])
-        self.assertNotIn("C:/secret", breaker_result["report"])
+        self.assertNotIn("C:/secret", str(breaker_result))
 
     def test_display_text_strips_control_characters_and_is_bounded(self):
         value = "安全\x00文本" + "x" * 100

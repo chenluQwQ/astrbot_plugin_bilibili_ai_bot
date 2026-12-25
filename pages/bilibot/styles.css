@@ -198,33 +198,6 @@ button:focus-visible, summary:focus-visible, input:focus-visible, textarea:focus
 
 .two-column { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .two-column + .section-card, .section-card + .two-column, .section-card + .section-card { margin-top: 16px; }
-.interest-config-layout { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); align-items: stretch; gap: 18px; }
-.interest-config-controls, .interest-config-observation { min-width: 0; }
-.interest-snapshot { margin: 0 0 8px; padding: 16px; border: 1px solid rgba(224,99,138,.12); border-radius: 10px; background: var(--surface); }
-.interest-config-observation .interest-snapshot { height: 100%; margin: 0; }
-.interest-selector-row { padding: 16px 0 12px; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 14px; border-bottom: 1px solid var(--line); }
-.interest-selector-row strong { display: block; color: var(--text-strong); font-size: 12.5px; line-height: 1.3; }
-.interest-selector-row p { margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
-.interest-snapshot-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.interest-snapshot-head > div { min-width: 0; }
-.interest-snapshot-head span, .interest-snapshot-head strong { display: block; }
-.interest-snapshot-head > div > strong { color: var(--text-strong); font-size: 13px; }
-.interest-snapshot-head > div > span { margin-top: 3px; color: var(--accent); font-size: 12px; font-weight: 650; }
-.interest-stat-row { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 7px; }
-.interest-stat-row span { padding: 6px 9px; border: 1px solid rgba(92,104,143,.09); border-radius: 8px; color: var(--muted); background: rgba(255,255,255,.74); font-size: 12px; font-weight: 700; }
-.interest-insight-grid { margin-top: 11px; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
-.interest-insight-grid article { min-width: 0; padding: 11px 12px; border: 1px solid rgba(79,96,135,.08); border-radius: 8px; background: rgba(255,255,255,.64); }
-.interest-insight-grid article > strong { display: block; margin-bottom: 6px; color: var(--text); font-size: 12px; }
-.interest-insight-grid article p { margin: 3px 0 0; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; line-height: 1.5; }
-.interest-snapshot-foot { margin-top: 10px; padding-top: 9px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; border-top: 1px solid rgba(72,89,124,.08); color: var(--muted); }
-.interest-snapshot-foot span { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 12px; font-weight: 700; }
-.interest-snapshot-foot span .gicon { width: 12px; height: 12px; }
-.interest-snapshot-foot small { text-align: right; font-size: 12px; line-height: 1.5; }
-.interest-config-controls > .field-stack { margin-top: 0; }
-.interest-config-controls .config-field { grid-template-columns: 1fr; align-items: start; gap: 8px; }
-.interest-config-controls .config-field.is-switch { grid-template-columns: minmax(0,1fr) auto; align-items: center; }
-.interest-config-controls .textarea { min-height: 118px; }
-.interest-config-observation .interest-insight-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
 
 .field-stack { display: grid; }
 .config-field { min-height: 0; padding: 14px 0; display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: center; gap: 32px; border-top: 1px solid var(--line); }
@@ -480,7 +453,7 @@ button:focus-visible, summary:focus-visible, input:focus-visible, textarea:focus
 
 @media (max-width: 1040px) {
   .content { padding-inline: 25px; }
-  .overview-grid, .memory-grid, .schedule-layout, .interest-config-layout { grid-template-columns: 1fr; }
+  .overview-grid, .memory-grid, .schedule-layout { grid-template-columns: 1fr; }
   .ring-card { min-height: auto; }
   .event-card { min-height: auto; }
   .metrics-grid.four { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -527,9 +500,6 @@ button:focus-visible, summary:focus-visible, input:focus-visible, textarea:focus
   .parameter-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .config-field { grid-template-columns: 1fr; gap: 9px; }
   .config-field.is-switch { grid-template-columns: minmax(0,1fr) auto; }
-  .interest-insight-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .interest-snapshot-foot { display: grid; gap: 6px; }
-  .interest-snapshot-foot small { text-align: left; }
   .tool-grid { grid-template-columns: 1fr; }
   .profile-row { grid-template-columns: auto minmax(0,1fr); }
   .profile-meta { grid-column: 2; display: flex; align-items: center; gap: 5px; text-align: left; }
@@ -561,11 +531,6 @@ button:focus-visible, summary:focus-visible, input:focus-visible, textarea:focus
   .parameter-grid { grid-template-columns: 1fr; }
   .config-field.is-tile { min-height: 105px; }
   .settings-summary { flex-wrap: wrap; gap: 7px 13px; }
-  .interest-snapshot { padding: 13px; }
-  .interest-selector-row { grid-template-columns: auto minmax(0,1fr); }
-  .interest-selector-row > .switch-control { grid-column: 2; justify-self: end; }
-  .interest-snapshot-head { align-items: flex-start; flex-direction: column; gap: 8px; }
-  .interest-insight-grid { grid-template-columns: 1fr; }
   .save-dock-inner { display: grid; grid-template-columns: 1fr auto auto; gap: 7px; border-radius: 10px; }
   .save-dock-copy span { display: none; }
   .save-dock .button { min-height: 42px; padding: 0 12px; }
@@ -1604,10 +1569,28 @@ button:disabled { cursor: wait; opacity: .58; transform: none !important; }
 .two-column:not(:has(*)) { display: none; }
 
 .section-head + .advanced-fields { margin-top: 0; border-top: 0; }
-.interest-config-layout { align-items: start; }
-.interest-config-layout.is-single { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-.interest-missing { margin: 0; color: var(--muted); font-size: 13px; }
-.interest-config-layout .interest-snapshot { height: auto; }
+
+.taste-grid { padding-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 48px; }
+.taste-grid > div { min-width: 0; }
+.taste-grid h3 { margin: 0 0 10px; color: var(--text-strong); font-size: 14px; font-weight: 650; }
+.taste-none { margin: 0; color: var(--muted); font-size: 13px; }
+.score-rows, .taste-words { margin: 0; padding: 0; display: grid; gap: 8px; list-style: none; }
+.score-rows li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 30px 40px; align-items: center; gap: 12px; }
+.score-rows span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score-rows i { height: 8px; border-radius: 4px; background: var(--surface-muted); }
+.score-rows b { height: 100%; display: block; border-radius: 4px; background: var(--accent); }
+.score-rows .is-meh b { background: #e9b6c6; }
+.score-rows .is-dislike b { background: #b9b0c9; }
+.score-rows strong { color: var(--text-strong); font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
+.score-rows small { color: var(--muted); font-size: 12px; text-align: right; }
+.taste-words li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.taste-words strong { min-width: 0; color: var(--text-strong); font-weight: 550; overflow-wrap: anywhere; }
+.taste-words .is-dislike strong { color: var(--muted); }
+.taste-words span { flex: none; color: var(--muted); font-size: 12.5px; }
+.taste-searched { margin: 24px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; color: var(--muted); font-size: 13px; }
+.taste-searched b { color: var(--text); font-weight: 500; }
+.taste-searched small { margin-left: 4px; color: var(--muted); font-size: 12px; }
+.taste-card { margin-bottom: 16px; }
 
 .meme-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
 .meme-book, .meme-panel { padding: 20px 24px; }
@@ -1633,7 +1616,8 @@ button:disabled { cursor: wait; opacity: .58; transform: none !important; }
 
 @media (max-width: 680px) {
   .app-shell:not(.creator-mode) .content:has(> .card, > .bot-card) { gap: 12px; }
-  .meme-layout { grid-template-columns: minmax(0, 1fr); }
+  .meme-layout, .taste-grid { grid-template-columns: minmax(0, 1fr); }
+  .taste-card { margin-bottom: 0; }
   .meme-side { order: -1; }
   .meme-book, .meme-panel { padding: 16px; }
   .meme-item { grid-template-columns: minmax(0, 1fr) auto; }
