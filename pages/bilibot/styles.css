@@ -1470,9 +1470,10 @@ button:disabled { cursor: wait; opacity: .58; transform: none !important; }
 .brief-list p { margin: 0; overflow: hidden; color: var(--text); font-size: 14.5px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .brief-list .today-score { font-size: 17px; }
 .brief-empty { margin: 0; color: var(--muted); font-size: 14px; }
-.now-pointer { pointer-events: none; }
-.now-pointer path { fill: none; stroke: var(--accent-strong); stroke-width: 2.5; stroke-linecap: round; }
-.now-pointer circle { fill: var(--accent-strong); stroke: #fff; stroke-width: 2; }
+.now-pointer { pointer-events: none; filter: drop-shadow(0 5px 6px rgba(29,39,61,.18)); }
+.now-pointer-halo { fill: rgba(35,49,77,.13); stroke: rgba(35,49,77,.12); stroke-width: 1; }
+.now-pointer-cone { fill: #24324e; stroke: rgba(255,255,255,.72); stroke-width: 1; stroke-linejoin: round; }
+.now-pointer-highlight { fill: none; stroke: rgba(255,255,255,.72); stroke-width: 1.2; stroke-linecap: round; }
 .text-link { margin-left: 16px; padding: 6px; display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--accent-strong); font-size: 13.5px; }
 .text-link .gicon { width: 13px; height: 13px; }
 .text-link:hover { text-decoration: underline; }
