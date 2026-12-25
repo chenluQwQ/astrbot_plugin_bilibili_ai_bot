@@ -83,6 +83,10 @@ class Affection:
         line = self._profile_line()
         return self._mark_reached([uid for uid, score in self._scores.items() if int(score or 0) >= line])
 
+    def allow_profile(self, uid) -> bool:
+        """主人亲口叫记的人，没到门槛也留着画像（不然当晚清算就删了）；返回是不是新放行的。"""
+        return bool(self._mark_reached([str(uid)]))
+
     def _mark_reached(self, uids) -> int:
         if self._reached_file is None or not uids:
             return 0

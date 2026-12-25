@@ -1,10 +1,10 @@
 """BiliBot LLM 工具定义（FunctionTool 模式）。
 工具返回的字符串会回到 LLM，由 LLM 用人设风格重新生成回复。
 
-按组分在 ``recall``、``share``、``lookup``、``watch``、``actions``、``bangumi``、``feedback``；共用的在 ``_kit``。
+按组分在 ``recall``、``share``、``lookup``、``watch``、``actions``、``bangumi``、``feedback``、``profile``；共用的在 ``_kit``。
 工具只经 ``BotApp``（``core/app.py``）的公开方法用插件。
 """
-from . import actions, bangumi, feedback, lookup, recall, share, watch
+from . import actions, bangumi, feedback, lookup, profile, recall, share, watch
 from ._kit import ToolKit
 from .watch import WATCH_INLINE_WAIT, WATCH_MAX_JOBS, WATCH_PENDING_MESSAGE  # noqa: F401
 
@@ -20,6 +20,7 @@ def create_tools(plugin):
     BiliActionTool, BlockBiliUserTool = actions.build(kit)
     BiliBangumiTool, = bangumi.build(kit, SearchBilibiliTool)
     OwnerFeedbackTool, = feedback.build(kit)
+    EditProfileTool, = profile.build(kit)
 
     # ── 实际执行守卫：开关、可信身份、分层授权与一次性写确认 ──
 
@@ -67,6 +68,7 @@ def create_tools(plugin):
         WatchVideosTool(),
         # 拉黑具有更高风险，保留独立工具名和独立确认语义。
         BlockBiliUserTool(),
+        EditProfileTool(),
     ]
     # 分享后追问开着才给：主人回答喜不喜欢时记进口味
     if plugin.settings.float("ASK_OWNER_FEEDBACK_CHANCE", minimum=0.0, maximum=1.0) > 0:

@@ -86,6 +86,7 @@ _PUBLIC_READ_TOOLS = {
 # 改 Bot 自己的画像、记忆：只给管理员，且只在可信通道
 _PERSONA_ADMIN_TOOLS = {
     "bili_owner_feedback",
+    "bili_edit_profile",
 }
 # QQ 系平台的身份都记成 qq:号码。QQ 官方机器人在 AstrBot 里上报的平台名是 qq_official（带下划线）。
 _QQ_PLATFORMS = {"aiocqhttp", "qq", "qqofficial", "qq_official", "napcat", "onebot"}
