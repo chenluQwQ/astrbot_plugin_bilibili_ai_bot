@@ -7,8 +7,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import contextvars
-import logging
 import math
 
 import aiohttp
@@ -30,7 +28,10 @@ _UNSUPPORTED_HINTS = (
     "does not support", "don't support", "not support", "unsupported",
     "unknown variant", "unrecognized content", "unknown content",
     "invalid content type", "list of dicts", "not a valid content",
+    "is not a vlm", "invalid_attachment",
 )
+# 图片或视频内容没过审核：是这一段内容的事，换一段可能就过，不算模型能力问题。
+_MODERATION_HINTS = ("moderat",)
 # AstrBot 的 provider 链路上没有「视频 part」，把 mp4 塞进任何形状都会被它内部拒掉，
 # 而且这两种失败都不带 HTTP 状态码，只能靠文本识别：
 #   * 原生适配器：image_url 里的 mp4 会被严格图片解析拒绝，
@@ -56,42 +57,15 @@ _UNAVAILABLE_HINTS = (
 _TOO_LARGE_HINTS = ("too large", "payload", "413", "exceeds", "limit exceeded", "过长", "过大")
 
 
-# AstrBot 的通用接口收到「附件不对 / 模型不是多模态 / 图片被审核拦了」这类报错时，会把图片和
-# image_url 形状的视频删掉，只用文字重试，日志里只有一条：
-#   检测到图片请求失败（invalid_attachment），已移除图片并重试（保留文本内容）。
-# 返回值看不出来，模型拿到的只剩文字，会照着标题和简介编。插件只能靠这条日志知道，
-# 所以调用时在当前任务上挂一个标记，AstrBot 记这条日志时把标记打上。
-_MEDIA_DROP_MARKERS = ("已移除图片并重试",)
-_media_drop_watch: contextvars.ContextVar = contextvars.ContextVar("bilibot_media_drop_watch", default=None)
-_MEDIA_DROP_HANDLER_NAME = "bilibot_media_drop"
+def _drops_media_on_error(provider: object) -> bool:
+    """这个 AstrBot 通道报错时，会不会删掉图片、只用文字重试。
 
-
-class _MediaDropHandler(logging.Handler):
-    def emit(self, record):
-        watch = _media_drop_watch.get()
-        if watch is None:
-            return
-        try:
-            message = record.getMessage()
-        except Exception:
-            return
-        if any(marker in message for marker in _MEDIA_DROP_MARKERS):
-            watch["dropped"] = True
-            args = record.args if isinstance(record.args, tuple) else ()
-            watch["why"] = str(args[0]) if args else ""
-
-
-def _watch_media_drops():
-    """在 AstrBot 的日志上挂一次；插件重载时先摘掉旧的那个。"""
-    root = logging.getLogger("astrbot")
-    for handler in list(root.handlers):
-        if getattr(handler, "name", "") == _MEDIA_DROP_HANDLER_NAME:
-            if isinstance(handler, _MediaDropHandler):
-                return
-            root.removeHandler(handler)
-    handler = _MediaDropHandler(level=logging.WARNING)
-    handler.name = _MEDIA_DROP_HANDLER_NAME
-    root.addHandler(handler)
+    OpenAI 兼容通道收到「附件不对 / 不是多模态模型 / 图片没过审核」时会这么做，返回值看不出来，
+    模型只看到标题和简介就照着编。它只在消息内容是 list 时才删，换成 tuple 就照常把错误抛出来，
+    发给服务端的 JSON 一样。Responses 通道和各家原生通道只认 list，不能换。
+    """
+    names = {cls.__name__ for cls in type(provider).__mro__}
+    return "ProviderOpenAIOfficial" in names and "ProviderOpenAIResponses" not in names
 
 
 def _image_mime(b64):
@@ -181,6 +155,8 @@ def classify_vision_rejection(exc, _depth=0):
         if status in (400, 415, 422):
             if any(hint in text for hint in _UNAVAILABLE_HINTS):
                 return "unavailable"
+            if any(hint in text for hint in _MODERATION_HINTS):
+                return "other"
             # 排在 too_large 之前：AstrBot 的拒收文本里带 payload_len=…，否则会被误判成体积超限。
             if any(hint in text for hint in _ASTRBOT_PART_REJECTIONS):
                 return "unsupported"
@@ -415,18 +391,21 @@ class Vision:
             logger.error(f"[BiliBot] 图片识别失败: {e}")
             return ""
 
-    def _check_astrbot_video_channel(self, provider_id, content_parts) -> str | None:
-        """发送 ``data:video/*`` 前检查目标 AstrBot 通道能力，避免必然触发 ValueError。"""
-        if not provider_id or not _has_video_data_uri(content_parts):
-            return None
+    def _astrbot_provider(self, provider_id):
+        """按 ID 取 AstrBot 的通道对象；取不到返回 ``None``。"""
         getter = getattr(self.context, "get_provider_by_id", None)
-        if not callable(getter):
+        if not provider_id or not callable(getter):
             return None
         try:
-            provider = getter(provider_id)
+            return getter(provider_id)
         except Exception:
             return None
-        return _astrbot_provider_video_rejection(provider)
+
+    def _check_astrbot_video_channel(self, provider_id, content_parts) -> str | None:
+        """发送 ``data:video/*`` 前检查目标 AstrBot 通道能力，避免必然触发 ValueError。"""
+        if not _has_video_data_uri(content_parts):
+            return None
+        return _astrbot_provider_video_rejection(self._astrbot_provider(provider_id))
 
     async def _astrbot_multimodal_generate(self, provider_id, content_parts, max_tokens=250, system_prompt=""):
         """通过 AstrBot provider 进行多模态调用。``system_prompt``：看完直接写评论时带上人设。"""
@@ -450,26 +429,14 @@ class Vision:
             reason = self.circuit.skip_reason or "视觉模型正在熔断冷却"
             set_call_diagnostic(reason=reason, provider=safe_detail(provider_id, self.config, 100), stage="circuit")
             return None
-        watch = None
-        token = None
-        if _has_media(content_parts):
-            _watch_media_drops()
-            watch = {}
-            token = _media_drop_watch.set(watch)
+        prompt = content_parts
+        if _has_media(content_parts) and _drops_media_on_error(self._astrbot_provider(provider_id)):
+            prompt = tuple(content_parts)
         try:
-            kwargs = {"chat_provider_id": provider_id, "prompt": content_parts, "max_tokens": max_tokens}
+            kwargs = {"chat_provider_id": provider_id, "prompt": prompt, "max_tokens": max_tokens}
             if system_prompt:
                 kwargs["system_prompt"] = system_prompt
             resp = await self.context.llm_generate(**kwargs)
-            if watch and watch.get("dropped"):
-                why = watch.get("why") or "附件被拒"
-                reason = f"AstrBot 把图片/视频删了、只用文字重试（{why}），模型没看到画面，这次的回答不用"
-                # 被审核拦是这一段内容的事，换一段可能就过；其余是这个模型或报文形状收不了。
-                reject = "other" if "moderat" in why else "unsupported"
-                set_call_diagnostic(reason=reason, provider=safe_detail(provider_id, self.config, 100), rejection=reject)
-                logger.warning(f"[BiliBot] {reason}")
-                await self.circuit.abandon(mode)
-                return None
             if resp and resp.completion_text:
                 await self.circuit.success(mode)
                 return resp.completion_text.strip()
@@ -487,7 +454,4 @@ class Vision:
                 await self.circuit.failure(mode, reason)
             else:
                 await self.circuit.abandon(mode)
-        finally:
-            if token is not None:
-                _media_drop_watch.reset(token)
         return None
