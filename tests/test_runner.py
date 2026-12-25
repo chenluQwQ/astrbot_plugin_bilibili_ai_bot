@@ -9,6 +9,7 @@ import types
 import unittest
 from unittest.mock import patch
 
+from command_modules import load as load_command_module
 import test_autonomous_ranges  # noqa: F401  (installs the AstrBot stub)
 from core import runner as runner_module
 from core.settings import Settings
@@ -106,6 +107,7 @@ async def lifecycle_trace(host, runner):
     """激活 → 停止 → 再启动 → 停用，返回记下的顺序。"""
     runner.main_loop = lambda: idle_main_loop(host.log)
     await runner.initialize()
+    await runner.startup_task
     await asyncio.sleep(0)
     host.log.append(f"running={host._running}")
     activity = asyncio.ensure_future(asyncio.Event().wait())
@@ -187,6 +189,7 @@ class RunnerLifecycleTests(unittest.IsolatedAsyncioTestCase):
         runner.main_loop = lambda: idle_main_loop(host.log)
         with patched(host):
             await runner.initialize()
+            await runner.startup_task
             self.assertTrue(host._running)
             await runner.stop()
 
@@ -195,6 +198,92 @@ class RunnerLifecycleTests(unittest.IsolatedAsyncioTestCase):
         runner = runner_module.Runner(host)
         with patched(host):
             await runner.initialize()
+            await runner.startup_task
+        self.assertFalse(host._running)
+
+    def slow_cookie_host(self):
+        """查 Cookie 一直没回音的：B站连不上时就是这样。"""
+        host = fake_host()
+        host.gate = asyncio.Event()
+
+        async def check_cookie():
+            host.log.append("check_cookie")
+            await host.gate.wait()
+            return True, "ok"
+
+        host.bili_auth.check_cookie = check_cookie
+        runner = runner_module.Runner(host)
+        runner.main_loop = lambda: idle_main_loop(host.log)
+        return host, runner
+
+    async def test_activation_does_not_wait_for_the_cookie_check(self):
+        host, runner = self.slow_cookie_host()
+        with patched(host), patch.object(runner_module, "logger") as logger:
+            await asyncio.wait_for(runner.initialize(), 1)
+            self.assertFalse(host._running)
+            self.assertTrue(any("启动准备用了" in call.args[0] for call in logger.info.call_args_list))
+            host.gate.set()
+            await runner.startup_task
+            self.assertTrue(host._running)
+            await runner.stop()
+
+    async def test_stop_during_the_cookie_check_stays_stopped(self):
+        for finish in ("stop", "terminate"):
+            host, runner = self.slow_cookie_host()
+            with patched(host):
+                await runner.initialize()
+                await asyncio.sleep(0)
+                startup = runner.startup_task
+                self.assertTrue(runner.starting())
+                await getattr(runner, finish)()
+                self.assertFalse(runner.starting())
+                host.gate.set()
+                await asyncio.sleep(0)
+            self.assertTrue(startup.cancelled())
+            self.assertFalse(host._running)
+            self.assertNotIn("main_loop", host.log)
+
+    async def test_stop_command_works_during_the_cookie_check(self):
+        account = load_command_module("account")
+        stopped = []
+
+        async def stop():
+            stopped.append(True)
+
+        event = types.SimpleNamespace(plain_result=lambda text: text)
+        for running, starting, count, text in ((False, True, 1, "已停止"), (True, False, 1, "已停止"), (False, False, 0, "没在运行")):
+            stopped.clear()
+            app = types.SimpleNamespace(is_running=lambda: running, is_starting=lambda: starting, stop=stop)
+            said = [line async for line in account.stop(app, event)]
+            self.assertEqual(len(stopped), count)
+            self.assertIn(text, said[0])
+
+    async def test_manual_start_replaces_the_pending_cookie_check(self):
+        host, runner = self.slow_cookie_host()
+        with patched(host):
+            await runner.initialize()
+            await asyncio.sleep(0)
+            startup = runner.startup_task
+            await runner.start()
+            host.gate.set()
+            await asyncio.sleep(0)
+            self.assertTrue(startup.cancelled())
+            self.assertTrue(host._running)
+            self.assertEqual(host.log.count("main_loop"), 1)
+            await runner.stop()
+
+    async def test_startup_error_is_logged(self):
+        host = fake_host()
+
+        async def broken():
+            raise RuntimeError("坏了")
+
+        host.bili_auth.check_cookie = broken
+        runner = runner_module.Runner(host)
+        with patched(host), patch.object(runner_module, "logger") as logger:
+            await runner.initialize()
+            await runner.startup_task
+        self.assertIn("坏了", logger.error.call_args[0][0])
         self.assertFalse(host._running)
 
     async def test_start_clears_main_loop_left_by_a_hot_reload(self):

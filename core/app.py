@@ -136,6 +136,10 @@ class BotApp(HostView):
     def is_running(self):
         return bool(getattr(self._host, "_running", False))
 
+    def is_starting(self):
+        """激活后还在后台查 Cookie，查完就会自己启动。"""
+        return self._host.runner.starting()
+
     async def start(self):
         return await self._host.runner.start()
 
