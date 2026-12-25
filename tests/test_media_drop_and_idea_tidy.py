@@ -1,6 +1,6 @@
 """AstrBot 删掉图片/视频只用文字重试时不收回答；QQ 命令不被分享解析抢走；动态池子跟着设置清理。"""
-import asyncio
-import logging
+import ast
+import pathlib
 import time
 import types
 import unittest
@@ -14,23 +14,56 @@ from core.infra.vision import Vision, _image_mime
 from core.video_diagnostics import get_call_diagnostic
 from test_dynamic_ideas import PostHost
 
-# AstrBot 通用接口删图重试时打的那条日志（astrbot/core/provider/sources/openai_source.py）
-ASTRBOT_DROP_LOG = "检测到图片请求失败（%s），已移除图片并重试（保留文本内容）。"
+ANSWER = "视频里有一只猫在弹钢琴"
+
+
+class ProviderOpenAIOfficial:
+    """照 AstrBot 的同名通道：内容是 list 时，附件报错就删掉图片、只用文字重试，不抛错。"""
+
+    def __init__(self, error=None):
+        self.error = error
+        self.prompt = None
+
+    def answer(self, prompt):
+        self.prompt = prompt
+        if self.error is None:
+            return ANSWER
+        if isinstance(prompt, list) and any(part.get("type") == "image_url" for part in prompt):
+            return "照着标题编的"
+        raise self.error
+
+
+class ProviderOpenRouter(ProviderOpenAIOfficial):
+    pass
+
+
+class ProviderOpenAIResponses(ProviderOpenAIOfficial):
+    pass
+
+
+class ProviderGoogleGenAI:
+    prompt = None
+
+    def answer(self, prompt):
+        self.prompt = prompt
+        return ANSWER
+
+
+class _BadRequest(Exception):
+    status_code = 400
 
 
 class _Host:
-    def __init__(self, drop_reason=None):
+    def __init__(self, provider):
         self.config = {}
         self.settings = {}
-        self.calls = 0
-        owner = self
 
         class _Context:
+            def get_provider_by_id(self, provider_id):
+                return provider
+
             async def llm_generate(self, **kwargs):
-                owner.calls += 1
-                if drop_reason:
-                    logging.getLogger("astrbot").warning(ASTRBOT_DROP_LOG, drop_reason)
-                return types.SimpleNamespace(completion_text="视频里有一只猫在弹钢琴")
+                return types.SimpleNamespace(completion_text=provider.answer(kwargs["prompt"]))
 
         self.context = _Context()
 
@@ -40,42 +73,49 @@ FRAME = [{"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,AAAA
 
 
 class MediaDropTests(unittest.IsolatedAsyncioTestCase):
-    async def test_answer_after_media_dropped_is_not_used(self):
-        vision = Vision(_Host("invalid_attachment"))
+    async def _rejected(self, message, provider_cls=ProviderOpenAIOfficial):
+        vision = Vision(_Host(provider_cls(_BadRequest(message))))
         self.assertIsNone(await vision._astrbot_multimodal_generate("p/vision", FRAME))
-        detail = get_call_diagnostic()
-        self.assertEqual(detail.get("rejection"), "unsupported")
-        self.assertIn("只用文字重试", detail.get("reason", ""))
+        return get_call_diagnostic().get("rejection")
 
-    async def test_moderation_drop_is_not_a_model_capability(self):
-        vision = Vision(_Host("image_content_moderated"))
-        self.assertIsNone(await vision._astrbot_multimodal_generate("p/vision", FRAME))
-        self.assertEqual(get_call_diagnostic().get("rejection"), "other")
+    async def test_attachment_error_is_raised_instead_of_answered_from_text(self):
+        for message in ("Error code: 400 - invalid_attachment: cannot read",
+                        "Error code: 400 - The model is not a VLM (Vision Language Model). Please use text-only prompts."):
+            self.assertEqual(await self._rejected(message), "unsupported", message)
 
-    async def test_normal_answer_passes(self):
-        vision = Vision(_Host())
-        self.assertEqual(await vision._astrbot_multimodal_generate("p/vision", FRAME), "视频里有一只猫在弹钢琴")
+    async def test_channels_built_on_the_openai_one_are_covered(self):
+        self.assertEqual(await self._rejected("invalid_attachment", ProviderOpenRouter), "unsupported")
 
-    async def test_other_tasks_drop_does_not_leak(self):
-        """别的调用（另一个任务）删了图，不影响这次。"""
-        vision = Vision(_Host())
+    async def test_moderation_is_not_a_model_capability(self):
+        self.assertEqual(await self._rejected("Error code: 400 - invalid image: content moderated"), "other")
 
-        async def someone_else():
-            logging.getLogger("astrbot").warning(ASTRBOT_DROP_LOG, "model_not_vlm")
+    async def test_normal_answer_passes_with_the_same_parts(self):
+        provider = ProviderOpenAIOfficial()
+        self.assertEqual(await Vision(_Host(provider))._astrbot_multimodal_generate("p/vision", FRAME), ANSWER)
+        self.assertEqual(list(provider.prompt), FRAME)
 
-        async def ours():
-            await asyncio.sleep(0)
-            return await vision._astrbot_multimodal_generate("p/vision", FRAME)
+    async def test_channels_that_only_take_a_list_still_get_one(self):
+        for provider in (ProviderOpenAIResponses(), ProviderGoogleGenAI()):
+            self.assertEqual(await Vision(_Host(provider))._astrbot_multimodal_generate("p/vision", FRAME), ANSWER)
+            self.assertIsInstance(provider.prompt, list)
 
-        _, result = await asyncio.gather(someone_else(), ours())
-        self.assertEqual(result, "视频里有一只猫在弹钢琴")
+    async def test_text_only_call_is_left_alone(self):
+        provider = ProviderOpenAIOfficial()
+        await Vision(_Host(provider))._astrbot_multimodal_generate("p/vision", [{"type": "text", "text": "hi"}])
+        self.assertIsInstance(provider.prompt, list)
 
-    async def test_text_only_call_is_not_watched(self):
-        vision = Vision(_Host("invalid_attachment"))
-        self.assertEqual(
-            await vision._astrbot_multimodal_generate("p/vision", [{"type": "text", "text": "hi"}]),
-            "视频里有一只猫在弹钢琴",
-        )
+    def test_plugin_never_imports_its_own_logging(self):
+        """插件市场的要求：日志只用 astrbot.api 的 logger。"""
+        root = pathlib.Path(__file__).resolve().parent.parent
+        files = [root / "main.py", *sorted((root / "core").rglob("*.py"))]
+        found = []
+        for path in files:
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                names = [alias.name for alias in node.names] if isinstance(node, ast.Import) else \
+                    [node.module or ""] if isinstance(node, ast.ImportFrom) and not node.level else []
+                if any(name.split(".")[0] in ("logging", "loguru") for name in names):
+                    found.append(f"{path.relative_to(root)}:{node.lineno}")
+        self.assertEqual(found, [])
 
     def test_image_mime_from_header(self):
         import base64
