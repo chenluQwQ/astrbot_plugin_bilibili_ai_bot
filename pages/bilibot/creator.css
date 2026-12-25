@@ -71,7 +71,6 @@ body.creator-mode::before {
     radial-gradient(760px circle at 24% -12%, rgba(169, 139, 255, .11), transparent 58%),
     linear-gradient(135deg, #070a10 0%, #090d14 48%, #06090e 100%);
 }
-body.creator-mode .ambient { display: none; }
 .creator-mode.app-shell { min-height: 100vh; color: var(--creator-text); }
 .creator-mode .main-stage { background: transparent; }
 .creator-mode .content {
@@ -633,31 +632,15 @@ body.creator-mode .ambient { display: none; }
 }
 
 /* Dynamic extension entry: anchored to the brand, never inserted into host navigation. */
-.sidebar-brand { position: relative; padding-right: 48px; }
-.mode-entry-cluster { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 4px; }
-.mode-entry-popout {
-  width: 22px; height: 22px; display: grid; place-items: center; padding: 0;
-  border: 1px solid rgba(108,92,231,.22); border-radius: 8px; cursor: pointer;
-  background: rgba(255,255,255,.9); color: #655bd4;
-  transition: transform .18s ease, border-color .18s ease;
-}
-.mode-entry-popout:hover { transform: translateY(-1px); border-color: rgba(108,92,231,.42); }
-.mode-entry-popout:focus-visible { outline: 3px solid rgba(108,92,231,.28); outline-offset: 2px; }
-.mode-entry-popout .gicon { width: 12px; height: 12px; }
-.mode-entry-button {
-  position: relative; width: 44px; height: 44px; display: grid; place-items: center;
-  border: 1px solid rgba(108, 92, 231, .18); border-radius: 14px; color: #4b4382;
-  background: radial-gradient(circle at 28% 20%, rgba(215,255,69,.62), transparent 34%), linear-gradient(145deg, #fff, #eeefff);
-  box-shadow: 0 10px 26px rgba(74, 64, 132, .12); overflow: visible;
-  transition: transform .22s var(--ease), border-color .22s var(--ease), box-shadow .22s var(--ease);
-}
-.mode-entry-button:hover { transform: translateY(-2px) rotate(-2deg); border-color: rgba(108,92,231,.38); box-shadow: 0 15px 32px rgba(74,64,132,.18); }
-.mode-entry-button:active { transform: scale(.96); }
-.mode-entry-button:focus-visible { outline: 3px solid rgba(108,92,231,.28); outline-offset: 3px; }
-.mode-entry-button span { display: grid; place-items: center; }
-.mode-entry-button .gicon { width: 18px; height: 18px; }
-.mode-entry-button > i { position: absolute; right: 5px; bottom: 5px; width: 7px; height: 7px; border: 2px solid #fff; border-radius: 50%; background: #55c78a; }
-.mode-entry-button > b { position: absolute; right: -5px; top: -5px; min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; border: 2px solid #fff; border-radius: 10px; color: #fff; background: #655bd4; font-size: 9px; }
+.mode-entry-cluster { display: flex; flex: none; align-items: center; }
+.mode-entry-button, .mode-entry-popout { position: relative; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: #655bd4; }
+.mode-entry-button { width: 34px; background: #fff; }
+.mode-entry-popout { width: 28px; }
+.mode-entry-button:hover, .mode-entry-popout:hover { background: #ebe8fb; }
+.mode-entry-button .gicon { width: 17px; height: 17px; }
+.mode-entry-popout .gicon { width: 11px; height: 11px; }
+.mode-entry-button > i { display: none; }
+.mode-entry-button > b { position: absolute; right: -5px; top: -5px; min-width: 17px; padding: 0 4px; border-radius: 9px; background: #655bd4; color: #fff; font-size: 11px; line-height: 17px; }
 .mode-picker-backdrop { z-index: 1200; padding: 24px; background: rgba(16,18,31,.58); backdrop-filter: blur(18px); }
 .mode-picker { width: min(760px, 100%); max-height: min(760px, calc(100vh - 48px)); margin: auto; padding: 28px; overflow: auto; border: 1px solid rgba(255,255,255,.56); border-radius: 28px; color: #23213a; background: linear-gradient(145deg, rgba(255,255,255,.98), rgba(245,245,255,.96)); box-shadow: 0 36px 100px rgba(23,20,59,.28); }
 .mode-picker > header { display: grid; grid-template-columns: 1fr 44px; gap: 20px; align-items: start; }
@@ -782,7 +765,7 @@ body.creator-mode .ambient { display: none; }
   .creator-insight-ledger { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mode-entry-button, .mode-picker-card { transition-duration: .01ms !important; }
+  .mode-picker-card { transition-duration: .01ms !important; }
 }
 
 
