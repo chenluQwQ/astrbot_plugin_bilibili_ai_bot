@@ -18,6 +18,7 @@ from .infra.host_view import HostView
 from .storage.migration import backup_data_dir
 
 MAIN_TASK_NAME = "astrbot_plugin_bilibili_ai_bot.main_loop"
+STARTUP_TASK_NAME = "astrbot_plugin_bilibili_ai_bot.startup"
 
 
 class Runner(HostView):
@@ -31,18 +32,25 @@ class Runner(HostView):
     def __init__(self, host):
         super().__init__(host)
         self.task = None
+        self.startup_task = None  # 激活后在后台查 Cookie、开主循环的那个任务
         self.start_lock = asyncio.Lock()
         self.consolidation_task = None
         self.last_cookie_check = 0
 
     async def initialize(self):
         """Start background work only after AstrBot has formally activated the plugin."""
+        steps, began = [], time.perf_counter()
+
+        def step_done(name):
+            steps.append((name, time.perf_counter() - began - sum(seconds for _name, seconds in steps)))
+
         self.dependencies.start()
         try:
             # 每个版本第一次启动先备份 data/（json + sqlite），在任何迁移之前。
             await asyncio.to_thread(backup_data_dir, DATA_DIR, PLUGIN_VERSION, LAYERED_DB_FILE)
         except Exception as exc:
             logger.error(f"[BiliBot] 升级前备份数据失败（不影响运行）: {exc}")
+        step_done("备份")
         try:
             # 小状态最先接：日程、心情这些下面马上就要读
             self.states.connect(LAYERED_DB_FILE)
@@ -77,6 +85,7 @@ class Runner(HostView):
         self.affection.reload()
         self.affection.pin_owner(str(self.settings.get("OWNER_MID") or "").strip())
         self.affection.mark_reached_from_scores()
+        step_done("接数据库")
         try:
             await self.layered_runtime.open()
             logger.info("[BiliBot] 四层运行服务已连接")
@@ -100,9 +109,24 @@ class Runner(HostView):
                 logger.error(
                     f"[BiliBot] 永久视频去重账本迁移失败，已保留旧记录兜底: {exc}"
                 )
+        step_done("运行服务和记忆")
+        logger.info(
+            f"[BiliBot] 启动准备用了 {sum(seconds for _name, seconds in steps):.1f} 秒："
+            + "、".join(f"{name} {seconds:.1f}" for name, seconds in steps)
+        )
         if not self.bili_http._has_cookie():
             logger.warning("[BiliBot] Cookie未配置，后台任务未启动")
             return
+        # 要连 B站，连不上时会等半分钟，放到后台，不让 AstrBot 等着
+        self.startup_task = asyncio.create_task(self._check_cookie_and_start(), name=STARTUP_TASK_NAME)
+
+    async def _check_cookie_and_start(self):
+        try:
+            await self._start_if_cookie_usable()
+        except Exception as exc:
+            logger.error(f"[BiliBot] 自动启动失败: {exc}\n{traceback.format_exc()}")
+
+    async def _start_if_cookie_usable(self):
         valid, msg = await self.bili_auth.check_cookie()
         if valid:
             await self.start()
@@ -116,7 +140,21 @@ class Runner(HostView):
         else:
             logger.warning("[BiliBot] Cookie无效")
 
+    def starting(self):
+        return self.startup_task is not None and not self.startup_task.done()
+
+    async def _cancel_startup(self):
+        """手动启动、停止时，激活后还在查 Cookie 的那个任务就不用了；停了之后也不能再自己起来。"""
+        task, current = self.startup_task, asyncio.current_task()
+        if task is None or task is current:
+            return
+        self.startup_task = None
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
     async def start(self):
+        await self._cancel_startup()
         async with self.start_lock:
             if self._running and self.task and not self.task.done():
                 return
@@ -130,14 +168,14 @@ class Runner(HostView):
                 for task in asyncio.all_tasks()
                 if task is not current
                 and not task.done()
-                and task.get_name() == MAIN_TASK_NAME
+                and task.get_name() in (MAIN_TASK_NAME, STARTUP_TASK_NAME)
             ]
             for task in stale_tasks:
                 task.cancel()
             if stale_tasks:
                 await asyncio.gather(*stale_tasks, return_exceptions=True)
                 logger.warning(
-                    f"[BiliBot] 已清理 {len(stale_tasks)} 个热重载残留主循环"
+                    f"[BiliBot] 已清理 {len(stale_tasks)} 个热重载残留的后台任务"
                 )
 
             await self.bili_auth._ensure_buvid()
@@ -175,6 +213,7 @@ class Runner(HostView):
             logger.info("[BiliBot] 启动")
 
     async def stop(self):
+        await self._cancel_startup()
         async with self.start_lock:
             self._host._running = False
             task = self.task

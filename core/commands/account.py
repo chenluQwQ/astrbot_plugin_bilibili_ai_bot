@@ -75,7 +75,7 @@ async def start(app, event):
 
 
 async def stop(app, event):
-    if not app.is_running():
+    if not app.is_running() and not app.is_starting():
         yield event.plain_result("⚠️ 没在运行")
         return
     await app.stop()
