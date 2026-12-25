@@ -603,6 +603,14 @@ def _check_interest_report_separates_samples_and_persisted_preferences():
     assert "[稳定喜欢] 人物：守塔人父子（证据6次，跨3周）" in report
     assert "守塔人解析×2" in report
 
+    data = probe.taste.interest_data(history, lifecycle_items=lifecycle)
+    assert (data["watched"], data["scored"]) == (4, 3)
+    assert data["partitions"][0] == {"name": "动画", "count": 2, "average": 8.5}
+    assert data["ups"][0]["name"] == "灯塔研究所"
+    assert data["signals"] == [{"type": "人物", "value": "守塔人父子", "tendency": "like", "count": 2}]
+    assert data["settled"][0]["stage"] == "stable"
+    assert data["searched"][0] == {"word": "守塔人解析", "count": 2}
+
 
 class AsyncRegressionTests(unittest.IsolatedAsyncioTestCase):
     async def test_video_long_term_memory_is_on_when_config_key_is_missing(self):

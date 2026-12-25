@@ -1,4 +1,4 @@
-"""视频兴趣页：读偏好库，带 30 秒缓存；连续读失败就熔断一分钟，用上次读到的结果。"""
+"""「兴趣与梗」页的上半（视频兴趣）：读偏好库，带 30 秒缓存；连续读失败就熔断一分钟，用上次读到的结果。"""
 from __future__ import annotations
 
 import asyncio
@@ -32,6 +32,17 @@ def _interest_file_preferences(plugin: Any) -> list[dict[str, Any]]:
     return [dict(item) for item in current[:20] if isinstance(item, dict)]
 
 
+def _clean(value: Any) -> Any:
+    """标题、UP 名、搜索词都是外面来的字，去掉控制字符、限制长度；平均分留一位小数。"""
+    if isinstance(value, dict):
+        return {key: _clean(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_clean(item) for item in value]
+    if isinstance(value, str):
+        return _safe_display_text(value, max_chars=80)
+    return round(value, 1) if isinstance(value, float) else value
+
+
 def _format_web_interest_payload(
     plugin: Any,
     lifecycle_items: list[dict[str, Any]],
@@ -39,9 +50,8 @@ def _format_web_interest_payload(
     source: str,
     stale: bool = False,
 ) -> dict[str, Any]:
-    report = app_of(plugin).interest_report(lifecycle_items)
     return {
-        "report": _safe_display_text(report),
+        **_clean(app_of(plugin).interest_data(lifecycle_items)),
         "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "source": source,
         "cached": False,
@@ -122,7 +132,7 @@ async def handle_get_interest_status(plugin: Any):
     except Exception as exc:
         logger.exception(f"[BiliBot WebUI] interest status failed: {exc}")
         return _response({
-            "report": "视频兴趣状态暂时不可用，主动看片与回复功能不受影响。",
+            "error": "兴趣数据暂时读不到",
             "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "source": "safe_fallback",
             "cached": False,

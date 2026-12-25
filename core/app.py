@@ -289,6 +289,9 @@ class BotApp(HostView):
     def interest_report(self, lifecycle_items):
         return self.taste._format_interest_report(lifecycle_items=lifecycle_items)
 
+    def interest_data(self, lifecycle_items):
+        return self.taste.interest_data(lifecycle_items=lifecycle_items)
+
     # 记忆和缓存
     async def count_memories(self, **filters):
         """按条件数记忆（条件见 ``Memories.find``）；不交出整份列表。"""

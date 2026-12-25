@@ -1,4 +1,4 @@
-"""「学会的梗」页：数据在生词本里（``domain/word_book.py``），能删学错的。"""
+"""「兴趣与梗」页的下半（学会的梗）：数据在生词本里（``domain/word_book.py``），能删学错的。"""
 from __future__ import annotations
 
 from typing import Any
